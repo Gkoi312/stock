@@ -1638,7 +1638,7 @@ def get_qq_email_config():
         'smtp_port': 465,
         'from_addr': "957590657@qq.com",
         'password': "pgxofqaiceajbedd",
-        'to_addr': "957590657@qq.com,wang_kunda@126.com,1725941920@qq.com"
+        'to_addr': "957590657@qq.com,wang_kunda@126.com,1725941920@qq.com,1601289761@qq.com"
     }
 
     # 如果没有指定接收地址，默认发送给自己
@@ -1786,7 +1786,7 @@ def test_single_run():
         'smtp_port': 465,
         'from_addr': "957590657@qq.com",
         'password': "pgxofqaiceajbedd",
-        'to_addr': "957590657@qq.com,wang_kunda@126.com"
+        'to_addr': "957590657@qq.com,1601289761@qq.com"
     }
 
     config = {
