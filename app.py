@@ -1,0 +1,248 @@
+import os
+import datetime
+import jwt
+from functools import wraps
+from flask import Flask, request, jsonify
+from flask_cors import CORS
+from flask_bcrypt import Bcrypt
+from flask_socketio import SocketIO
+import logging
+from apscheduler.schedulers.background import BackgroundScheduler
+
+# Import from src and config directories
+from src.database import MySQLDatabase
+from src.scheduler import QuantScheduler
+#from config.mysql_config import MYSQL_CONFIG
+#from config.email_config import get_qq_email_config
+
+from config.mysql_config import MYSQL_CONFIG
+from config.email_config import EMAIL_CONFIG
+from config.scheduler_config import SCHEDULER_CONFIG
+from src.scheduler import QuantScheduler
+# ===== Logging Configuration =====
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger('FlaskAPI')
+
+# ===== Flask App Initialization =====
+app = Flask(__name__)
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'your_default_secret_key')
+
+# --- Extensions Initialization ---
+CORS(app, resources={r"/api/*": {"origins": "*"}})
+bcrypt = Bcrypt(app)
+socketio = SocketIO(app, cors_allowed_origins="*")
+
+# --- Database Connection ---
+db = None
+quant_scheduler = None
+try:
+    db_config = MYSQL_CONFIG
+    db = MySQLDatabase(db_config)
+    logger.info("Database connection pool initialized successfully.")
+except Exception as e:
+    logger.error(f"Database connection failed: {e}", exc_info=True)
+
+# ===== Background Tasks =====
+def run_scheduled_analysis():
+    """Wrapper for the background analysis task"""
+    with app.app_context():
+        logger.info("APScheduler: Executing scheduled analysis task...")
+        if quant_scheduler:
+            all_results = quant_scheduler.run_analysis_task()
+            if all_results and quant_scheduler.socketio:
+                logger.info("Pushing latest analysis results via Socket.IO...")
+                latest_results = db.get_latest_analysis_results()
+                quant_scheduler.socketio.emit('analysis_update', {'data': latest_results})
+        else:
+            logger.warning("APScheduler: Analysis scheduler not initialized, skipping task.")
+
+# ===== User and Authentication =====
+
+def create_user(username, password):
+    """Create a new user and store them in the database"""
+    if not db:
+        return None, "Database connection is not available."
+    
+    password_hash = bcrypt.generate_password_hash(password).decode('utf-8')
+    query = "INSERT INTO users (username, password_hash) VALUES (%s, %s)"
+    try:
+        db.execute_update(query, (username, password_hash))
+        return True, "User created successfully."
+    except Exception as e:
+        logger.error(f"Failed to create user: {e}")
+        if 'UNIQUE constraint failed' in str(e) or 'Duplicate entry' in str(e):
+            return None, "Username already exists."
+        return None, "Failed to create user."
+
+def get_user_by_username(username):
+    """Get user information from the database by username"""
+    if not db:
+        return None
+    
+    query = "SELECT * FROM users WHERE username = %s"
+    try:
+        user = db.execute_query(query, (username,), fetch_one=True)
+        return user
+    except Exception as e:
+        logger.error(f"Failed to query user: {e}")
+        return None
+
+def token_required(f):
+    """JWT Token validation decorator"""
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        token = request.headers.get('x-access-token')
+        
+        if not token:
+            return jsonify({'msg': 'Token is missing!'}), 401
+        
+        try:
+            jwt.decode(token, app.config['SECRET_KEY'], algorithms=["HS256"])
+        except jwt.ExpiredSignatureError:
+            return jsonify({'msg': 'Token has expired!'}), 401
+        except jwt.InvalidTokenError:
+            return jsonify({'msg': 'Token is invalid!'}), 401
+            
+        return f(*args, **kwargs)
+    return decorated
+
+# ===== API Routes =====
+
+@app.route('/api/register', methods=['POST'])
+def register():
+    """User registration endpoint"""
+    data = request.get_json()
+    if not data or not data.get('username') or not data.get('password'):
+        return jsonify({"msg": "Missing username or password"}), 400
+    
+    username = data['username']
+    password = data['password']
+    
+    success, message = create_user(username, password)
+    
+    if success:
+        return jsonify({"msg": message}), 201
+    else:
+        return jsonify({"msg": message}), 409
+
+@app.route('/api/login', methods=['POST'])
+def login():
+    """User login endpoint"""
+    data = request.get_json()
+    if not data or not data.get('username') or not data.get('password'):
+        return jsonify({"msg": "Missing username or password"}), 400
+
+    username = data['username']
+    password = data['password']
+    
+    user = get_user_by_username(username)
+    
+    if user and bcrypt.check_password_hash(user['password_hash'], password):
+        try:
+            token = jwt.encode({
+                'user_id': user['id'],
+                'exp': datetime.datetime.utcnow() + datetime.timedelta(hours=24)
+            }, app.config['SECRET_KEY'], algorithm="HS256")
+            
+            return jsonify({'token': token}), 200
+        except Exception as e:
+            logger.error(f"Failed to generate token: {e}")
+            return jsonify({"msg": "Internal server error creating token"}), 500
+    else:
+        return jsonify({"msg": "Invalid credentials"}), 401
+
+# ===== Stock Management API =====
+
+def get_all_monitored_stocks_from_db():
+    """Get all monitored stocks from the database"""
+    if not db:
+        return []
+    try:
+        query = "SELECT stock_code, stock_name, status, updated_at FROM monitored_stocks ORDER BY stock_code"
+        stocks = db.execute_query(query)
+        for stock in stocks:
+            stock['updated_at'] = stock['updated_at'].strftime('%Y-%m-%d %H:%M:%S') if stock.get('updated_at') else None
+        return stocks
+    except Exception as e:
+        logger.error(f"Failed to get stock list: {e}")
+        return []
+
+def add_stock_to_db(stock_code, stock_name):
+    """Add or update a stock in the database"""
+    if not db:
+        return False, "Database not connected."
+    try:
+        query = """
+            INSERT INTO monitored_stocks (stock_code, stock_name, status) 
+            VALUES (%s, %s, 'active') 
+            ON DUPLICATE KEY UPDATE stock_name = VALUES(stock_name), status = 'active'
+        """
+        db.execute_update(query, (stock_code, stock_name))
+        return True, "Stock added/updated successfully."
+    except Exception as e:
+        logger.error(f"Failed to add stock: {e}")
+        return False, "Failed to add stock."
+
+def deactivate_stock_in_db(stock_code):
+    """Soft delete a stock in the database"""
+    if not db:
+        return False, "Database not connected."
+    try:
+        query = "UPDATE monitored_stocks SET status = 'inactive' WHERE stock_code = %s"
+        rows_affected = db.execute_update(query, (stock_code,))
+        if rows_affected > 0:
+            return True, "Stock deactivated."
+        return False, "Stock not found."
+    except Exception as e:
+        logger.error(f"Failed to deactivate stock: {e}")
+        return False, "Failed to deactivate stock."
+
+@app.route('/api/stocks', methods=['GET'])
+@token_required
+def get_monitored_stocks():
+    """Get all monitored stocks"""
+    stocks = get_all_monitored_stocks_from_db()
+    return jsonify(stocks), 200
+
+@app.route('/api/stocks', methods=['POST'])
+@token_required
+def add_stock():
+    """Add a new monitored stock"""
+    data = request.get_json()
+    if not data or not data.get('stock_code'):
+        return jsonify({"msg": "Stock code is required."}), 400
+    
+    stock_code = data['stock_code']
+    stock_name = data.get('stock_name', '')
+    
+    success, message = add_stock_to_db(stock_code, stock_name)
+    
+    if success:
+        return jsonify({"msg": message}), 201
+    else:
+        return jsonify({"msg": message}), 500
+
+@app.route('/api/stocks/<string:stock_code>', methods=['DELETE'])
+@token_required
+def delete_stock(stock_code):
+    """Soft delete a monitored stock"""
+    success, message = deactivate_stock_in_db(stock_code)
+    if success:
+        return jsonify({"msg": message}), 200
+    else:
+        return jsonify({"msg": message}), 404
+
+@app.route('/api/analysis/latest', methods=['GET'])
+@token_required
+def get_latest_analysis():
+    """Get the latest analysis data for all monitored stocks"""
+    if not db:
+        return jsonify({"msg": "Database connection is not available."}), 500
+    
+    results = db.get_latest_analysis_results()
+    return jsonify(results), 200
+
+# ===== Web Server =====
+if __name__ == '__main__':
+    logger.info("Starting Flask server...")
+    socketio.run(app,host='0.0.0.0', port=5000, debug=True)
