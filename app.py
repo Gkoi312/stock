@@ -30,7 +30,7 @@ app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'your_default_secret_key
 # --- Extensions Initialization ---
 CORS(app, resources={r"/api/*": {"origins": "*"}})
 bcrypt = Bcrypt(app)
-socketio = SocketIO(app, cors_allowed_origins="*")
+socketio = SocketIO(app, cors_allowed_origins="*",async_mode='threading')
 
 # --- Database Connection ---
 db = None
@@ -241,6 +241,24 @@ def get_latest_analysis():
     
     results = db.get_latest_analysis_results()
     return jsonify(results), 200
+
+## 用于回调的接口
+@app.route('/api/internal/notify-analysis-complete',methods=['POST'])
+def notify_analysis_complete():
+    data = "suceess"
+    logger.info("收到后台分析的通知,正在通过Socket推送给前端")
+    try:
+        socketio.emit('analysis_result', data,namespace='/')
+        logger.info("发送成功")
+        return jsonify({"msg":"Push successful"}),200
+    except Exception as e :
+        logger.error(f"push failed 推送失败:{e}")
+        import traceback
+        logger.error(traceback.format_exc())
+
+        return jsonify({"msg":"Push failed"}),500
+
+
 
 # ===== Web Server =====
 if __name__ == '__main__':

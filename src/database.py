@@ -131,6 +131,36 @@ class MySQLDatabase:
         )
 
         return self.execute_update(query, params)
+    
+
+    def insert_analysis_results_batch(self, dataList:List[Dict]) -> int:
+        """插入分析结果--批量"""
+        if not dataList:
+            return 0
+
+        query = '''
+                INSERT INTO analysis_results
+                (timestamp, stock_code, stock_name, price, change_pct,
+                 tech_score, signall, position, risk_level, indicators_json)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                '''
+        params_list =[]
+        for data in dataList:
+            params_list.append((
+                data['timestamp'],
+                data['stock_code'],
+                data['stock_name'],
+                data['price'],
+                data['change_pct'],
+                data['tech_score'],
+                data['signall'],
+                data.get('position', '待计算'),
+                data['risk_level'],
+                # 注意：在这里统一做 JSON 序列化
+                json.dumps(data['indicators_json'], ensure_ascii=False)
+            ))
+
+        return self.execute_update(query, params)
 
     def insert_signal_history(self, data: Dict) -> int:
         """插入信号历史"""

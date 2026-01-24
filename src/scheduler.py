@@ -9,12 +9,12 @@ import requests
 import schedule
 from typing import Dict, List, Tuple
 
+
 from src.database import MySQLDatabase
 from src.technical_analysis import TechnicalAnalyzer
 from src.data_fetcher import get_realtime_data, get_historical_data_from_eastmoney
 from src.visualizer import create_stock_chart, create_technical_chart
 from src.email_sender import send_email_report
-
 logger = logging.getLogger(__name__)
 
 
@@ -228,6 +228,43 @@ class QuantScheduler:
         self.last_run_time = datetime.now()
         elapsed_time = time.time() - start_time
         logger.info(f"分析任务完成，耗时: {elapsed_time:.1f}秒")
+        ##通知web服务器
+        time.sleep(1)
+        self.notify_web_server("sucess")
+
+    def notify_web_server(self,data):
+    # ⚠️ 注意 URL 的拼接：
+    # 服务器地址: http://localhost:5000
+    # 路由路径:   /api/internal/notify-analysis-complete
+    # 组合起来如下：
+        url = "http://localhost:5000/api/internal/notify-analysis-complete"
+    
+    # 设置请求头 (可选，但推荐加上)
+        headers = {
+        'Content-Type': 'application/json'
+        }
+
+        print(f"📡 正在通知 Web 服务器: {url}")
+
+        try:
+        # 发送 POST 请求
+        # json=data 会自动把字典转成 json 字符串，并设置正确的 Content-Type
+            response = requests.post(url, json=data, headers=headers, timeout=5)
+
+        # 检查响应状态码
+            if response.status_code == 200:
+                print("✅ 通知成功！Web 服务器已接收。")
+            # print("服务器返回:", response.json())
+            else:
+                print(f"❌ 通知失败，状态码: {response.status_code}")
+                print("错误信息:", response.text)
+                print()
+
+        except requests.exceptions.ConnectionError:
+            print("❌ 连接失败：无法连接到 Web 服务器 (可能服务器没启动？)")
+        except Exception as e:
+            print(f"❌ 发生未知错误: {e}")
+
 
     def is_trading_hours(self) -> bool:
         """判断是否为交易时间"""

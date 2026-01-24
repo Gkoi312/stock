@@ -28,13 +28,23 @@ const Dashboard = () => {
     })
 
     socket.on('analysis_update', (data) => {
-      console.log('Received real-time analysis update:', data)
-      setAnalysisData(data.data)
+      console.log('Received real-time analysis update:', data);
+      setAnalysisData(data.data);
       setFilteredData(data.data.filter(item =>
         item.stock_code.includes(searchText) || item.stock_name.includes(searchText)
-      ))
-      message.info('实时分析数据已更新！')
-    })
+      ));
+      message.info('实时分析数据已更新！');
+    });
+
+    // 3. 修正事件名: 必须和后端一致 ('analysis_result')
+    socket.on('analysis_result', (notification) => {
+      console.log('📡 收到后台更新通知:', notification);
+      message.success('数据更新');
+      
+      // 4. 关键修改: 收到通知后，主动去拉取最新的 API 数据
+      // 而不是直接使用 socket 发来的简单通知消息
+      fetchLatestAnalysis(); 
+    });
 
     socket.on('disconnect', () => {
       console.log('Disconnected from Socket.IO')
@@ -49,7 +59,7 @@ const Dashboard = () => {
     return () => {
       socket.disconnect()
     }
-  }, [searchText])
+  }, [])
 
   const fetchLatestAnalysis = async () => {
     setLoading(true)
