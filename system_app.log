@@ -1,0 +1,10 @@
+nohup: ignoring input
+2026-01-24 23:01:19,545 - src.database - INFO - MySQL连接池初始化成功，数据库: lianghua
+2026-01-24 23:01:19,546 - FlaskAPI - INFO - Database connection pool initialized successfully.
+2026-01-24 23:01:19,554 - FlaskAPI - INFO - Starting Flask server...
+Traceback (most recent call last):
+  File "/root/workspace/quanlai/app.py", line 266, in <module>
+    socketio.run(app,host='0.0.0.0', port=5000, debug=True)
+  File "/usr/local/lib/python3.10/dist-packages/flask_socketio/__init__.py", line 649, in run
+    raise RuntimeError('The Werkzeug web server is not '
+RuntimeError: The Werkzeug web server is not designed to run in production. Pass allow_unsafe_werkzeug=True to the run() method to disable this error.

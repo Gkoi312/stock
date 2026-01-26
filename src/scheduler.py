@@ -237,7 +237,7 @@ class QuantScheduler:
     # 服务器地址: http://localhost:5000
     # 路由路径:   /api/internal/notify-analysis-complete
     # 组合起来如下：
-        url = "http://localhost:5000/api/internal/notify-analysis-complete"
+        url = "http://8.130.20.115:5000/api/internal/notify-analysis-complete"
     
     # 设置请求头 (可选，但推荐加上)
         headers = {

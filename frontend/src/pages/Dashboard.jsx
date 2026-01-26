@@ -6,7 +6,7 @@ import { io } from 'socket.io-client'
 
 const { Title } = Typography
 const { Search } = Input
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://8.130.20.115:5000/api'
 const SOCKET_IO_URL = API_BASE_URL.replace('/api', '')
 
 const Dashboard = () => {
