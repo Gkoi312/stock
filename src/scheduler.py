@@ -1,20 +1,20 @@
 # src/scheduler.py
+import concurrent.futures
 import logging
 import time
-import concurrent.futures
 from datetime import datetime
 from threading import Lock
+from typing import Dict, List, Tuple
+
 import pandas as pd
 import requests
 import schedule
-from typing import Dict, List, Tuple
 
-
-from src.database import MySQLDatabase
-from src.technical_analysis import TechnicalAnalyzer
 from src.data_fetcher import get_realtime_data, get_historical_data_from_eastmoney
-from src.visualizer import create_stock_chart, create_technical_chart
+from src.database import MySQLDatabase
 from src.email_sender import send_email_report
+from src.technical_analysis import TechnicalAnalyzer
+
 logger = logging.getLogger(__name__)
 
 
@@ -214,9 +214,7 @@ class QuantScheduler:
                         historical = self.get_historical_data(stock_code, 30, 0)
                         if not historical.empty:
                             with self.charts_lock:
-                                charts[f'{stock_code}_price'] = create_stock_chart(stock_code, result['stock_info']['name'], historical)
                                 indicators = self.tech_calculator.calculate_all(historical)
-                                charts[f'{stock_code}_tech'] = create_technical_chart(indicators.tail(20), result['stock_info']['name'])
                 except Exception as e:
                     logger.error(f"处理{stock_code}结果时出错: {e}")
                     all_results[stock_code] = {'error': str(e)}
