@@ -1,0 +1,14 @@
+quanlai_agent/
+├── main.py                   # 项目入口文件
+├── requirements.txt          # 依赖文件
+└── agents/                   # 核心 Agent 包
+    ├── __init__.py
+    ├── config.py             # 配置与模型初始化 (LLM/Tools)
+    ├── schemas.py            # [数据类目录] 定义 State 和数据模型
+    ├── graph.py              # [大脑] 负责编排工作流
+    └── nodes/                # [节点目录] 具体的 Agent 逻辑
+        ├── __init__.py
+        ├── news_collector.py # 信息搜集 Agent
+        ├── ticker_mapper.py  # 选股映射 Agent
+        ├── stock_data.py     # 股票数据 Agent (AkShare)
+        └── analyst.py        # 分析师 Agent

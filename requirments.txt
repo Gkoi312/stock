@@ -11,3 +11,19 @@ eventlet
 APScheduler
 Flask-Bcrypt
 PyJWT
+# 核心框架
+langchain
+langchain-core
+langchain-community
+langgraph
+
+# 模型接口 (OpenAI, DeepSeek, Gemini)
+langchain-openai
+langchain-google-genai
+
+# 数据源与工具
+akshare
+duckduckgo-search
+
+# 环境变量管理
+python-dotenv

@@ -99,3 +99,7 @@ def get_historical_data_from_eastmoney(stock_code: str, days: int, session: requ
         logger.error(f"从东方财富获取{stock_code}历史数据失败: {e}")
 
     return pd.DataFrame()
+
+#从东方财富网获取股票的板块信息。
+#def get_stock_sector(stock_code: str)
+    

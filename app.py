@@ -178,6 +178,13 @@ def add_stock_to_db(stock_code, stock_name):
             ON DUPLICATE KEY UPDATE stock_name = VALUES(stock_name), status = 'active'
         """
         db.execute_update(query, (stock_code, stock_name))
+        #query_stock_insert = """"" 
+        sql = """
+            INSERT INTO analysis_results (stock_code, stock_name, timestamp) 
+            VALUES (%s, %s, NOW())
+        """
+        db.execute_update(sql,(stock_code,stock_name))
+        
         return True, "Stock added/updated successfully."
     except Exception as e:
         logger.error(f"Failed to add stock: {e}")
