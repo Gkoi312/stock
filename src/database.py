@@ -45,7 +45,7 @@ class MySQLDatabase:
                 charset='utf8mb4',
                 autocommit=True
             )
-            logger.info(f"MySQL连接池初始化成功，数据库: {self.config.get('database')}")
+            logger.info(f"MySQL连接池初始化成功,数据库: {self.config.get('database')}")
 
         except Error as e:
             logger.error(f"MySQL连接池初始化失败: {e}")
@@ -281,7 +281,17 @@ class MySQLDatabase:
         except Exception as e:
             logger.error(f"从数据库获取监控股票列表失败: {e}")
             return []
-
+    def get_monitored_stocks_name(self) -> List[str]:
+        """从数据库获取所有监控中的股票代码"""
+        query = "SELECT stock_code ,stock_name FROM monitored_stocks WHERE status = 'active'"
+        try:
+            results = self.execute_query(query)
+            if results:
+                return [(row['stock_code'], row['stock_name']) for row in results]
+            return []
+        except Exception as e:
+            logger.error(f"从数据库获取监控股票列表失败: {e}")
+            return []
     def get_latest_analysis_results(self) -> List[Dict]:
         """获取每只股票的最新分析结果"""
         query = """
@@ -334,3 +344,148 @@ class MySQLDatabase:
         if data_to_insert:
             return self.execute_update(query, params=data_to_insert, many=True)
         return 0
+    
+
+    def get_analysis_by_code_list(self, stock_codes: List[str]) -> List[Dict]:
+        """
+        根据传入的股票代码列表，获取每只股票对应的最新一条分析结果
+        """
+        if not stock_codes:
+            return []
+
+         # 使用 JOIN 构造占位符，例如: %s, %s, %s
+        placeholders = ', '.join(['%s'] * len(stock_codes))
+    
+        query = f"""
+         WITH ranked_results AS (
+            SELECT
+                ar.*,
+                ROW_NUMBER() OVER(PARTITION BY stock_code ORDER BY timestamp DESC) as rn
+            FROM analysis_results ar
+            WHERE stock_code IN ({placeholders})
+        )
+        SELECT * FROM ranked_results WHERE rn = 1
+        """
+    
+        try:
+        # 执行查询，将列表转为元组作为参数传入以防止 SQL 注入
+            results = self.execute_query(query, tuple(stock_codes))
+        
+            for row in results:
+                # 格式化时间戳，确保可以被 JSON 序列化
+                if row.get('timestamp'):
+                    row['timestamp'] = row['timestamp'].strftime('%Y-%m-%d %H:%M:%S')
+            
+            # 移除窗口函数生成的临时列
+                row.pop('rn', None)
+            
+            return results
+        except Exception as e:
+            logger.error(f"批量获取股票分析结果失败: {e}")
+        return []
+    
+    def get_stocks_by_sector(self, sector_identifier: str, by_name: bool = False) -> List[Dict]:
+        """
+        1. 根据板块获取板块下的所有股票
+        :param sector_identifier: 板块代码 (如 'BK0123') 或 板块名称 (如 '人工智能')
+        :param by_name: 是否按名称查询，默认为 False (按代码查询)
+        """
+        column = "sector_name" if by_name else "sector_code"
+        query = f"""
+            SELECT stock_code, is_core_member 
+            FROM stock_sector_mapping 
+            WHERE {column} = %s
+        """
+        try:
+            return self.execute_query(query, (sector_identifier,))
+        except Exception as e:
+            logger.error(f"根据板块获取股票失败 [{sector_identifier}]: {e}")
+            return []
+
+    def get_sectors_by_stock(self, stock_code: str) -> List[Dict]:
+        """
+        2. 根据股票获取所属板块
+        :param stock_code: 股票代码 (如 '600519')
+        """
+        query = """
+            SELECT sector_code, sector_name, is_core_member 
+            FROM stock_sector_mapping 
+            WHERE stock_code = %s
+        """
+        try:
+            return self.execute_query(query, (stock_code,))
+        except Exception as e:
+            logger.error(f"根据股票获取所属板块失败 [{stock_code}]: {e}")
+            return []
+
+    def get_all_sectors_with_stocks(self) -> List[Dict]:
+        """
+        3. 获取全量的板块以及每个板块对应的股票代码 (通用 List[Dict] 格式)
+        返回格式: [ {'sector_name': '板块A', 'stock_code': '代码1'}, {'sector_name': '板块A', 'stock_code': '代码2'}, ... ]
+        """
+        query = """
+        SELECT sector_name, stock_code,stock_name 
+        FROM stock_sector_mapping 
+        ORDER BY sector_name
+        """
+        try:
+            # 直接返回执行查询后的原始列表
+            # 假设 execute_query 返回的是 List[Dict] (如使用 DictCursor)
+             return self.execute_query(query)
+        except Exception as e:
+            logger.error(f"获取全量板块及股票映射失败: {e}")
+        return []
+    
+    def insert_stock_sector_mapping(self, sector_name: str, sector_code: str, stock_code: str, stock_name: str, is_core_member: bool) -> int:
+        """
+        插入板块与股票的映射关系
+        :param sector_name: 板块名称
+        :param sector_code: 板块代码
+        :param stock_code: 股票代码
+        :param stock_name: 股票名称
+        :param is_core_member: 是否为核心成分股
+        """
+        query = '''
+                INSERT INTO stock_sector_mapping
+                (sector_name, sector_code, stock_code, stock_name, is_core_member,timestamp)
+                VALUES (%s, %s, %s, %s, %s, NOW())
+                ON DUPLICATE KEY UPDATE
+                    is_core_member = VALUES(is_core_member)
+                '''
+
+        params = (
+            sector_name,
+            sector_code,
+            stock_code,
+            stock_name,
+            is_core_member
+        )
+
+        return self.execute_update(query, params)
+    def insert_stock_sector_mappings_batch(self, mappings: List[Dict]) -> int:
+        """
+        批量插入板块与股票的映射关系
+        :param mappings: 板块与股票映射关系列表，每个元素为包含 sector_name, sector_code, stock_code, stock_name, is_core_member 的字典
+        """
+        if not mappings:
+            return 0
+
+        query = '''
+                INSERT INTO stock_sector_mapping
+                (sector_name, sector_code, stock_code, stock_name, is_core_member,created_at)
+                VALUES (%s, %s, %s, %s, %s, NOW())
+                ON DUPLICATE KEY UPDATE
+                    is_core_member = VALUES(is_core_member)
+                '''
+
+        params_list = []
+        for mapping in mappings:
+            params_list.append((
+                mapping['sector_name'],
+                mapping['sector_code'],
+                mapping['stock_code'],
+                mapping['stock_name'],
+                mapping['is_core_member']
+            ))
+
+        return self.execute_update(query, params=params_list, many=True)

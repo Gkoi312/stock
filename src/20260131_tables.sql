@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS sector_daily_performance (
 CREATE TABLE IF NOT EXISTS stock_sector_mapping (
     id INT AUTO_INCREMENT PRIMARY KEY,
     stock_code VARCHAR(20) NOT NULL COMMENT '股票代码',
+    stock_name VARCHAR(50) NOT NULL COMMENT '股票名称',
     sector_code VARCHAR(20) NOT NULL COMMENT '板块代码',
     sector_name VARCHAR(50) NOT NULL COMMENT '板块名称',
     

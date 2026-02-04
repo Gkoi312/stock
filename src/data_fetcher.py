@@ -4,8 +4,10 @@ import requests
 import pandas as pd
 from datetime import datetime, timedelta
 from typing import Dict, Optional
+import akshare as ak
 
 logger = logging.getLogger(__name__)
+
 
 
 def get_realtime_data(stock_code: str, session: requests.Session) -> Optional[Dict]:
@@ -101,5 +103,128 @@ def get_historical_data_from_eastmoney(stock_code: str, days: int, session: requ
     return pd.DataFrame()
 
 #从东方财富网获取股票的板块信息。
-#def get_stock_sector(stock_code: str)
+## 入参： 股票代码
+## 返回结果 ： 板块信息字典，包含板块名称、板块代码等；如果获取失败则返回 None。
+def get_stock_sector(stock_code: str) -> Optional[Dict[str, str]]:
+    """
+    从东方财富网获取股票的板块信息。
+    :param stock_code: 股票代码
+    :return: 板块信息字典，包含板块名称、板块代码；如果获取失败则返回 None。
+    """
+    try:
+        stock_board_concept_name_em_df = ak.stock_individual_info_em(symbol=stock_code)
+        print(f"测试板块数据{stock_board_concept_name_em_df}")
+        industry_name = stock_board_concept_name_em_df.iloc[7].values[1] if not stock_board_concept_name_em_df.empty else None
+        print(f"测试行业名称{industry_name}")
+        all_industries = ak.stock_board_industry_name_em()
+        target_row = all_industries[all_industries['板块名称'] == industry_name]
+        
+        if target_row.empty:
+            print(f"找到行业名称 '{industry_name}'，但在代码表中未找到对应代码。")
+            return None
+            
+        # 提取代码 (例如 "BK0465")
+        sector_code = target_row['板块代码'].values[0]
+        print(f"股票 {stock_code} 所属行业: {industry_name}, 代码: {sector_code}")
+        if stock_board_concept_name_em_df.empty:
+            return None
+        return dict(sector_name=industry_name, sector_code=sector_code)
+    except Exception as e:
+        logger.error(f"获取股票 {stock_code} 的板块信息失败: {e}")
+        return None
+    #todo
+
+def get_sector_detail(sector_code: str) -> Optional[Dict]:
+    """
+    获取板块详情,核心行情数据
+    :param sector_code: 板块代码
+    :return: 板块详情字典
+    """
+    try:
+        df = ak.stock_board_industry_cons_em(sector=sector_code)
+        if df.empty:
+            logger.warning(f"未找到板块 {sector_code} 的成分股信息")
+            return None
+        members = df.to_dict(orient='records')
+        logger.info(f"成功获取板块 {sector_code} 详情，包含 {len(members)} 支成分股")
+        return {
+            'sector_code': sector_code,
+            'members': members
+        }
+    except Exception as e:
+        logger.error(f"获取板块 {sector_code} 详情失败: {e}")
+        return None
     
+
+def get_stock_sector_2(stock_code: str, session: requests.Session) -> Optional[Dict[str, str]]:
+    """
+    [增强版] 手动伪装成浏览器获取股票板块信息 (解决 RemoteDisconnected 问题)
+    """
+    try:
+        # 1. 构造请求头 (伪装成 Chrome 浏览器)
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Referer": "https://quote.eastmoney.com/",
+            "Accept": "*/*"
+        }
+
+        # 2. 判断市场代码 (东方财富规则: 6开头是沪市用1, 其他深市京市用0)
+        # 简单判断: 6开头前缀为1，否则为0
+        secid_prefix = "1" if stock_code.startswith("6") else "0"
+        secid = f"{secid_prefix}.{stock_code}"
+
+        # 3. 构造 URL (和你浏览器里的一样)
+        # f57=代码, f58=名称, f173=上市时间, f127=行业
+        url = "https://push2.eastmoney.com/api/qt/stock/get"
+        
+
+        params = {
+            "secid": secid,
+            "fields": "f57,f58,f127",  # f127 就是行业板块名称
+            "invt": "2",
+            "fltt": "2"
+        }
+
+        # 4. 发送请求 (设置超时时间)
+        response = session.get(url, params=params, timeout=15)
+        
+        # 检查响应状态
+        if response.status_code != 200:
+            logger.warning(f"请求失败，状态码: {response.status_code}")
+            return None
+
+        data_json = response.json()
+        
+        # 5. 解析数据
+        # 浏览器返回的数据结构: {"data": {"f127": "电力行业", ...}}
+        if not data_json or "data" not in data_json or not data_json["data"]:
+            logger.warning(f"股票 {stock_code} 未返回有效数据")
+            return None
+            
+        industry_name = data_json["data"].get("f127") # 获取行业名称
+        stock_name = data_json["data"].get("f58")   # 获取股票名称
+        if not industry_name:
+            logger.warning(f"股票 {stock_code} 数据中没有行业信息")
+            return None
+
+        # ---------------------------------------------------------
+        # 下面这部分逻辑不变：拿到了行业名，去查板块代码
+        # 注意：这里我们还需要用 akshare 查一下代码表，这个通常不会被封
+        # ---------------------------------------------------------
+        import akshare as ak
+        all_industries = ak.stock_board_industry_name_em()
+        target_sector_row = all_industries[all_industries['板块名称'] == industry_name]
+        
+        if target_sector_row.empty:
+            logger.warning(f"找到行业 '{industry_name}'，但无法匹配到板块代码")
+            return None
+            
+        sector_code = target_sector_row['板块代码'].values[0]
+        
+        # print(f"成功获取: {stock_code} -> {industry_name} ({sector_code})")
+        
+        return dict(sector_name=industry_name, sector_code=sector_code,stock_name=stock_name)
+
+    except Exception as e:
+        logger.exception(f"获取股票 {stock_code} 板块失败") # 使用 exception 打印详细信息
+        return None

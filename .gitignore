@@ -1,0 +1,18 @@
+# 敏感配置
+.env
+
+# 虚拟环境 (兼容不同命名习惯)
+venv/
+.venv/
+env/
+
+# Python 编译缓存 (如果不加这个，你的提交里会有很多 .pyc 垃圾文件)
+__pycache__/
+*.pyc
+
+# 日志文件
+*.log
+
+# IDE 配置文件 (如果你用 VS Code 或 PyCharm)
+.vscode/
+.idea/
