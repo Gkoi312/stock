@@ -11,6 +11,7 @@ eventlet
 APScheduler
 Flask-Bcrypt
 PyJWT
+ddgs
 # 核心框架
 langchain
 langchain-core

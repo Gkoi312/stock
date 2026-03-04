@@ -108,6 +108,91 @@ class MySQLDatabase:
             cursor.close()
             connection.close()
 
+    def execute_insert(self, query: str, params: tuple = None) -> int:
+        """执行插入并返回自增ID"""
+        connection = self.get_connection()
+        cursor = connection.cursor()
+        try:
+            cursor.execute(query, params or ())
+            connection.commit()
+            return cursor.lastrowid
+        except Error as e:
+            connection.rollback()
+            logger.error(f"插入执行失败: {e}\n查询: {query}")
+            raise
+        finally:
+            cursor.close()
+            connection.close()
+
+    def save_market_analysis_report(self, market_data: Dict) -> int:
+        """
+        保存 AI 市场分析报告及其个股详情
+        :param market_data: 包含 market_analysis, hot_topics, bad_topics, stock_details 的字典
+        """
+        # 1. 插入主报告表
+        report_query = """
+            INSERT INTO market_analysis_reports 
+            (market_summary, hot_topics, bad_topics) 
+            VALUES (%s, %s, %s)
+        """
+        report_params = (
+            market_data.get('market_analysis', ''),
+            json.dumps(market_data.get('hot_topics', []), ensure_ascii=False),
+            json.dumps(market_data.get('bad_topics', []), ensure_ascii=False)
+        )
+        
+        report_id = self.execute_insert(report_query, report_params)
+        
+        # 2. 批量插入个股详情表
+        stock_details = market_data.get('stock_details', [])
+        if stock_details:
+            detail_query = """
+                INSERT INTO stock_analysis_details 
+                (report_id, stock_code, stock_name, price, recommendation, tp, sl, reason) 
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """
+            detail_params = []
+            for item in stock_details:
+                detail_params.append((
+                    report_id,
+                    item.get('code'),
+                    item.get('name'),
+                    item.get('price'),
+                    item.get('recommendation'),
+                    item.get('tp'),
+                    item.get('sl'),
+                    item.get('reason')
+                ))
+            
+            self.execute_update(detail_query, detail_params, many=True)
+            
+        logger.info(f"✅ 成功持久化 AI 分析报告，ID: {report_id}, 包含 {len(stock_details)} 只个股详情")
+        return report_id
+
+    def save_individual_stock_analysis(self, stock_data: Dict) -> int:
+        """
+        保存单只股票的 AI 深度分析结果
+        :param stock_data: 包含 name, code, price, recommendation, tp, sl, reason 的字典
+        """
+        query = """
+            INSERT INTO individual_stock_ai_analysis 
+            (stock_code, stock_name, price, recommendation, tp, sl, reason) 
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """
+        params = (
+            stock_data.get('code'),
+            stock_data.get('name'),
+            stock_data.get('price'),
+            stock_data.get('recommendation'),
+            stock_data.get('tp'),
+            stock_data.get('sl'),
+            stock_data.get('reason')
+        )
+        
+        analysis_id = self.execute_insert(query, params)
+        logger.info(f"✅ 成功持久化单股分析结果，ID: {analysis_id}, 股票: {stock_data.get('code')}")
+        return analysis_id
+
     def insert_analysis_result(self, data: Dict) -> int:
         """插入分析结果"""
         query = '''
@@ -223,6 +308,23 @@ class MySQLDatabase:
             return df
 
         return pd.DataFrame()
+    
+    def get_stock_indicators_history_list(self, stock_code: str, days: int = 365) -> List[Dict]:
+        """获取股票技术指标历史-返回列表"""
+        query = '''
+                SELECT calc_date, open, high, low, close, volume, ma5, ma10, ma20, ma60, rsi, macd, boll_upper, boll_middle, boll_lower, atr
+                FROM technical_indicators
+                WHERE stock_code = %s
+                  AND calc_date >= DATE_SUB(CURDATE()
+                    , INTERVAL %s DAY)
+                ORDER BY calc_date
+                '''
+
+        results = self.execute_query(query, (stock_code, days))
+
+        if not results:
+            return []
+        return results 
 
     def save_technical_indicators(self, stock_code: str, calc_date: datetime, indicators: Dict):
         """保存技术指标（包含OHLCV数据）"""
@@ -383,6 +485,52 @@ class MySQLDatabase:
         except Exception as e:
             logger.error(f"批量获取股票分析结果失败: {e}")
         return []
+
+    def get_analysis_with_sectors_by_code_list(self, stock_codes: List[str]) -> List[Dict]:
+        """
+        根据传入的股票代码列表，获取每只股票对应的最新一条分析结果，并附带所属板块名称
+        """
+        if not stock_codes:
+            return []
+
+        placeholders = ', '.join(['%s'] * len(stock_codes))
+
+        query = f"""
+            WITH ranked_results AS (
+                SELECT
+                    ar.*,
+                    ROW_NUMBER() OVER(PARTITION BY ar.stock_code ORDER BY ar.timestamp DESC) as rn
+                FROM
+                    analysis_results ar
+                WHERE
+                    ar.stock_code IN ({placeholders})
+            )
+            SELECT
+                r.*,
+                GROUP_CONCAT(ssm.sector_name SEPARATOR ',') AS sector_names
+            FROM
+                ranked_results r
+            LEFT JOIN
+                stock_sector_mapping ssm ON r.stock_code = ssm.stock_code
+            WHERE
+                r.rn = 1
+            GROUP BY
+                r.id, r.timestamp, r.stock_code, r.stock_name, r.price, r.change_pct,
+                r.tech_score, r.signall, r.position, r.risk_level, r.indicators_json, r.rn
+        """
+
+        try:
+            results = self.execute_query(query, tuple(stock_codes))
+
+            for row in results:
+                if row.get('timestamp'):
+                    row['timestamp'] = row['timestamp'].strftime('%Y-%m-%d %H:%M:%S')
+                row.pop('rn', None)
+
+            return results
+        except Exception as e:
+            logger.error(f"批量获取含板块的股票分析结果失败: {e}")
+            return []
     
     def get_stocks_by_sector(self, sector_identifier: str, by_name: bool = False) -> List[Dict]:
         """
@@ -401,6 +549,14 @@ class MySQLDatabase:
         except Exception as e:
             logger.error(f"根据板块获取股票失败 [{sector_identifier}]: {e}")
             return []
+        
+    def get_stocks_by_sectors_code(self,sectors:List[str])->List[Dict]:
+        query ="""
+        SELECT stock_code,stock_name FROM stock_sector_mapping
+        where sector_code in 
+        """
+
+        return []
 
     def get_sectors_by_stock(self, stock_code: str) -> List[Dict]:
         """
@@ -489,3 +645,14 @@ class MySQLDatabase:
             ))
 
         return self.execute_update(query, params=params_list, many=True)
+    def get_all_sectors(self):
+        """3. 获取全量的板块以及每个板块对应的股票代码 (通用 List[Dict] 格式)
+        返回格式: [ {'sector_name': '板块A', 'stock_code': '代码1'}, {'sector_name': '板块A', 'stock_code': '代码2'}, ... ]
+        """
+        query = """
+        SELECT sector_name, stock_code,stock_name 
+        FROM stock_sector_mapping 
+        ORDER BY sector_name
+        """
+        
+        return self.execute_query(query)

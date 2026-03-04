@@ -1,4 +1,5 @@
 from ..schemas import AgentState
+from ..schemas import Agent_Stock_State
 from ..agent_config import llm, search_tool
 import json
 import logging
@@ -12,46 +13,45 @@ def news_collector_node(state: AgentState):
     
     # 1. 搜索
     query = "摩根大通 J.P. Morgan Chase, 高盛 Goldman Sachs, 美林 Merrill Lynch, 摩根士丹利 Morgan Stanley, 花旗集团 Citigroup 关于中国股市,期货市场,美股市场的最新宏观经济分析和市场研究报告"
-    try:
-        search_results = search_tool.invoke(query)
-    except Exception:
-        search_results = "搜索超时"
+    #try:
+        #search_results = search_tool.invoke(query)
+    #except Exception:
+        #search_results = "搜索超时"
     #以及揭示当前市场可能存在的风险的题材和板块。
     # 2. 总结 (合并为一个 Prompt)
-    logger.info(f"\n📝 正在分析搜索结果，提取热门机会和风险预警...{search_results}")
+    logger.info(f"\n📝 正在分析搜索结果，提取热门机会和风险预警...")
+    today = "2026-03-02"
+
     prompt_combined = f"""
-    根据以下搜索结果，请同时提取：
-    1. 【热门机会】5 个最热门的投资题材或概念板块。
-    2. 【风险预警】当前市场可能存在下跌风险的题材或板块。
-    
-    请严格仅返回一个合法的 JSON 对象，格式如下：
+    角色：你是一名资深全球宏观策略师，擅长从海量资讯中洞察“灰度关联”和趋势拐点。
+    当前日期：{today}
+    你需要从最近72小时的新闻中提取出可以影响到金融波动的新闻并分析影响，从而总结出5个可能上涨的板块 和5 个潜在的“黑天鹅”或结构性风险板块
+    任务目标：
+    基于上述搜索线索，结合当前全球宏观环境，进行深度筛选：
+
+    1. 【热门机会】：提取 5 个具备“趋势持续性”的投资题材板块名称。
+    2. 【风险预警】：识别 5 个潜在的“黑天鹅”或结构性风险板块。
+    3. 【权威新闻】：汇总过去 72 小时内最重大的国际宏观新闻（如降息决策、重磅数据发布）。
+
+    约束条件：
+    - 严格输出合法 JSON，禁止包含 Markdown 代码块（```json）。
+    - 如果没有查到 2026 年 2 月以后的信息，请在 news 字段提示“数据时效性受限”。
+
+    输出格式：
     {{
-        "hot_topics": ["题材A", "题材B", ...],
-        "bad_topics": ["风险题材C", "风险题材D", ...]
+        "hot_topics": ["趋势A", "趋势B", ...],
+        "bad_topics": ["风险X", "风险Y", ...],
+        "news": ["1.新闻条目A; 2.新闻条目B..."]
     }}
-    
-    注意：不要使用 Markdown 格式(如 ```json),直接返回 JSON 字符串。
-    
-    搜索结果: {search_results}
-    """
+"""
     
     # 调用一次 LLM
     response = llm.invoke(prompt_combined)
     
     # 解析数据
     try:
-        content = response.content.strip()
-        
-        # 简单的清洗逻辑，防止模型偶尔还是加了 Markdown 代码块
-        if content.startswith("```json"):
-            content = content[7:]
-        if content.endswith("```"):
-            content = content[:-3]
-            
-        data = json.loads(content)
-        
-        topics_good = data.get("hot_topics", [])
-        topics_bad = data.get("bad_topics", [])
+        logging.info(f"已获取到llm返回结果：{response}")
+        topics_good,topics_bad ,news= parse_gemini_response(response)
         
     except Exception as e:
         logging.error(f"⚠️ 解析结果失败: {e} | 原始内容: {response.content}")
@@ -61,5 +61,86 @@ def news_collector_node(state: AgentState):
 
     logging.info(f"   -> 捕捉热点: {topics_good}")
     logging.info(f"   -> 风险预警: {topics_bad}")
+    logging.info(f"   -> 市场新闻: {news}")
+    return {"hot_topics": topics_good, "bad_topics": topics_bad,"news":news}
 
-    return {"hot_topics": topics_good, "bad_topics": topics_bad}
+def news_collector_node_stock(state: Agent_Stock_State):
+    """
+    针对个股的 AI 分析 - 获取相关新闻与行业背景
+    """
+    stock_code = state.get("stock_code")
+    target_sector = state.get("target_code", "相关行业")
+    
+    logger.info(f"🔍 正在搜集股票 {stock_code} 及其行业 ({target_sector}) 的最新资讯...")
+
+    prompt_combined = f"""
+    你是一名资深的金融新闻调查员。请针对股票代码为 '{stock_code}' 的公司及其所属板块 '{target_sector}' 执行以下调查任务：
+    
+    任务要求：
+    1. 整合该股票最近的重大公告、业绩预告或媒体关注焦点。
+    2. 搜集来自权威金融机构（如 site:jpmorgan.com, site:goldmansachs.com, site:morganstanley.com）关于该行业或具体公司的评价。
+    3. 总结当前对该股影响最显著的 3 条核心新闻。
+    
+    输出要求：
+    - 语言简洁专业，总字数控制在 200 字以内。
+    - 必须严格返回一个合法的 JSON 对象。
+    - 不要包含 Markdown 标记（如 ```json）。
+    
+    JSON 格式示例：
+    {{
+        "news": "此处填入总结后的新闻文本材料"
+    }}
+    """
+    
+    try:
+        # 调用 LLM
+        response = llm.invoke(prompt_combined)
+        
+        # 处理返回结果（支持列表或字符串内容）
+        if isinstance(response.content, list):
+            content = "".join([block['text'] for block in response.content if block.get('type') == 'text'])
+        else:
+            content = response.content
+            
+        # 清洗 Markdown
+        content = content.strip()
+        if content.startswith("```json"):
+            content = content[7:]
+        if content.startswith("```"):
+            content = content[3:]
+        if content.endswith("```"):
+            content = content[:-3]
+            
+        data = json.loads(content)
+        news_content = data.get("news", "未搜集到相关有效新闻。")
+        
+        logger.info(f"✅ 成功获取个股新闻摘要 (长度: {len(news_content)})")
+        return {"news": news_content}
+        
+    except Exception as e:
+        logger.error(f"❌ 个股新闻搜集或解析失败: {e}")
+        return {"news": "新闻搜集服务暂时不可用。"}
+
+def parse_gemini_response(response):
+    try:
+        # 1. 处理这种 [{'type': 'text', 'text': '...'}] 的结构
+        if isinstance(response.content, list):
+            # 找到类型为 text 的块并提取内容
+            raw_text = "".join([block['text'] for block in response.content if block.get('type') == 'text'])
+        else:
+            raw_text = response.content
+
+        # 2. 清洗多余的 Markdown 标记
+        clean_text = raw_text.strip()
+        if clean_text.startswith("```json"):
+            clean_text = clean_text[7:]
+        if clean_text.endswith("```"):
+            clean_text = clean_text[:-3]
+        
+        # 3. 最终解析
+        data = json.loads(clean_text)
+        return data.get("hot_topics", []), data.get("bad_topics", []),data.get("news",[])
+
+    except Exception as e:
+        logging.error(f"❌ 解析失败: {e}")
+        return [], [],[]

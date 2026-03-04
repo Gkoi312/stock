@@ -51,6 +51,14 @@ def get_llm_instance():
     
     else:
         raise ValueError(f"不支持的模型提供商: {LLM_PROVIDER}")
+    
+def get_gemini_llm():
+    from langchain_google_genai import ChatGoogleGenerativeAI
+    return ChatGoogleGenerativeAI(
+        model="gemini-2.5-pro",
+        temperature=0.5,
+        google_api_key="AIzaSyA_9a_kohSl9NKOJW7quBle4bPGRqk_qKk",
+    )
 
 # ============================================================
 # 导出实例
@@ -58,7 +66,7 @@ def get_llm_instance():
 
 # 初始化 LLM
 try:
-    llm = get_llm_instance()
+    llm = get_gemini_llm()
 except Exception as e:
     print(f"⚠️ 模型初始化失败: {e}")
     # 提供一个兜底或者是让程序报错退出，视需求而定
