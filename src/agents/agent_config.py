@@ -59,6 +59,13 @@ def get_gemini_llm():
         temperature=0.5,
         google_api_key="AIzaSyA_9a_kohSl9NKOJW7quBle4bPGRqk_qKk",
     )
+def get_deepseek_llm():
+    return ChatOpenAI(
+            model="deepseek-chat",
+            temperature=0.5,
+            openai_api_key="sk-33e626db43a848a396fdceaa0cfce9c9",
+            openai_api_base="https://api.deepseek.com", # DeepSeek 官方接口地址
+        )
 
 # ============================================================
 # 导出实例
@@ -66,7 +73,8 @@ def get_gemini_llm():
 
 # 初始化 LLM
 try:
-    llm = get_gemini_llm()
+    #llm = get_gemini_llm()
+    llm= get_deepseek_llm()
 except Exception as e:
     print(f"⚠️ 模型初始化失败: {e}")
     # 提供一个兜底或者是让程序报错退出，视需求而定
