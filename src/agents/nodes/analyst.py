@@ -127,21 +127,12 @@ def analyst_node(state: Agent_Stock_State):
         if content.endswith("```"): content = content[:-3]
         
         report_data = json.loads(content)
-        
-        # 3. 组装 Markdown 格式的最终报告（给人看的）
-        final_markdown = f"## 📈 市场分析建议\n\n{report_data['market_analysis']}\n\n"
-        final_markdown += "## 🔍 个股分析详情\n\n"
-        final_markdown += "| 股票名称 | 代码 | 现价 | 建议 | 止盈/止损 | 理由 |\n"
-        final_markdown += "| :--- | :--- | :--- | :--- | :--- | :--- |\n"
-        
-        for s in report_data['stock_details']:
-            tp_sl = f"{s['tp']} / {s['sl']}" if s['recommendation'] == "买入" else "--"
-            final_markdown += f"| {s['name']} | {s['code']} | {s['price']} | **{s['recommendation']}** | {tp_sl} | {s['reason']} |\n"
-
+        print(f"llm{report_data}")
+       
         # 4. 返回结果
         # 同时返回字符串报告（展示用）和原始字典（后续存库用）
         return {
-            "final_report": final_markdown,
+            "final_report": report_data,
             #"structured_results": report_data['stock_details']
         }
 

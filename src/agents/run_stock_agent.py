@@ -1,6 +1,7 @@
 # /Users/zhangtengda/quanlai/src/agents/run_stock_agent.py
 import sys
 import os
+from typing import Any, Dict
 
 # 确保项目根目录在导入路径中
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
@@ -50,6 +51,20 @@ def main():
         
     except Exception as e:
         print(f"\n[运行时发生错误]: {e}")
+
+def run_agent_logic(stock_code: str) -> Dict[str, Any]:
+    """核心分析逻辑，供 CLI 和 API 共用"""
+    app = create_agent_by_stock_code_graph()
+    inputs = {
+        "stock_code": stock_code,
+        "target_code": "",
+        "stock_data": [],
+        "history_records": [],
+        "news": "",
+        "final_report": "" # 确保包含报告输出字段
+    }
+    # 运行图并获取最终状态
+    return app.invoke(inputs)
 
 if __name__ == "__main__":
     main()

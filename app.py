@@ -19,6 +19,7 @@ from config.mysql_config import MYSQL_CONFIG
 from config.email_config import EMAIL_CONFIG
 from config.scheduler_config import SCHEDULER_CONFIG
 from src.scheduler import QuantScheduler
+from src.agents.run_stock_agent import run_agent_logic
 # ===== Logging Configuration =====
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger('FlaskAPI')
@@ -248,6 +249,19 @@ def get_latest_analysis():
     
     results = db.get_latest_analysis_results()
     return jsonify(results), 200
+
+#/analysis/ai/stock 调取run_stock_agent.py 获取到final_report 
+@app.route('/api/analysis/ai/stock',methods='POST')
+@token_required
+async def api_get_stock_report(request):
+    final_state = run_agent_logic(request.stock_code)
+    return {
+        "status": "success",
+        "data": {
+            "final_report": final_state.get("final_report")
+        }
+    }
+
 
 ## 用于回调的接口
 @app.route('/api/internal/notify-analysis-complete',methods=['POST'])
