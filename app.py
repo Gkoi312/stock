@@ -6,7 +6,9 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS
 from flask_bcrypt import Bcrypt
 from flask_socketio import SocketIO
+import asyncio
 import logging
+import json
 from apscheduler.schedulers.background import BackgroundScheduler
 
 # Import from src and config directories
@@ -251,16 +253,55 @@ def get_latest_analysis():
     return jsonify(results), 200
 
 #/analysis/ai/stock 调取run_stock_agent.py 获取到final_report 
-@app.route('/api/analysis/ai/stock',methods='POST')
+@app.route('/api/analysis/ai/stock',methods=['POST'])
 @token_required
-async def api_get_stock_report(request):
-    final_state = run_agent_logic(request.stock_code)
-    return {
-        "status": "success",
-        "data": {
-            "final_report": final_state.get("final_report")
-        }
-    }
+def api_get_stock_report():
+    """获取个股 AI 分析报告"""
+    data = request.get_json()
+    
+    # 1. 参数校验
+    if not data or not data.get('stock_code'):
+        return jsonify({"status": "error", "msg": "Stock code is required."}), 400
+    
+    stock_code = data['stock_code']
+    
+    try:
+        # 2. 异步逻辑处理 (确保 run_agent_logic 内部没有阻塞)
+        # 注意：在 Flask (同步框架) 中运行 asyncio.run 是可行的，但要确保环境支持
+        final_report = asyncio.run(run_agent_logic(stock_code))
+        
+        # 3. 解析 JSON (增加异常处理，防止 agent 返回的不是合法 JSON 字符串)
+        if isinstance(final_report, str):
+            report_data = json.loads(final_report)
+        else:
+            report_data = final_report
+
+        # 4. 安全提取数据 (防止 stock_details 为空或不存在导致的 IndexError)
+        stock_details = report_data.get("stock_details", [])
+        ##printf(stock_details)
+        if not stock_details:
+            return jsonify({
+                "status": "error", 
+                "msg": f"No analysis data found for {stock_code}"
+            }), 404
+
+        # 5. 返回规范的响应结构
+        return jsonify({
+            "status": "success",
+            "data": stock_details[0]  # 只提取数组第一项
+        }), 200
+    except Exception as e:
+        # 打印具体的错误日志，方便在控制台查看究竟是哪里崩了
+        print(f"Error during AI analysis: {str(e)}")
+        return jsonify({"status": "error", "msg": str(e)}), 500
+@app.route('/api/analysis/ai', methods=['GET']) # 对应前端的 getAiAnalysis
+@token_required
+def get_total_market_analysis():
+    # 这里可以跑一个总览逻辑，或者先返回你代码里那段模拟数据
+    return jsonify({
+        "market_analysis": "AI 实时分析：当前市场处于...",
+        "stock_details": [] # 数据库里的核心股列表
+    })
 
 
 ## 用于回调的接口
