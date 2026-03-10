@@ -67,8 +67,16 @@ export const getAiAnalysis = async () => {
 
 export const analyzeStock = async (stockCode) => {
   try {
-    const response = await api.post('/analysis/ai/stock', { stock_code: stockCode });
-    return response.data;
+    const response = await api.post('/analysis/ai/stock', { stock_code: stockCode },{ timeout: 6000000 });
+    
+    // 假设后端返回 { status: "success", data: { stock_details: [{...}] } }
+    // 需要安全地提取出数组的第一项
+    const reportData = response.data.data;   
+    if (!reportData) {
+      throw new Error("后端返回的数据中没有 stock_details");
+    }
+    
+    return reportData;
   } catch (error) {
     console.error(`个股分析API调用失败(${stockCode})，返回模拟数据:`, error);
     // 模拟返回单个股票的分析结果

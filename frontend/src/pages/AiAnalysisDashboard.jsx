@@ -1,7 +1,8 @@
 // /Users/zhangtengda/quanlai/frontend/src/pages/AiAnalysisDashboard.jsx
 import React, { useState, useEffect } from 'react';
 import { getAiAnalysis, analyzeStock } from '../services/api';
-import { Card, Table, Spin, Typography, Tag, Row, Col, Input, Space, message } from 'antd';
+// 【引入补充】：增加了 Descriptions 和 Divider
+import { Card, Table, Spin, Typography, Tag, Row, Col, Input, Space, message, Descriptions, Divider } from 'antd';
 import { RiseOutlined, FallOutlined, DashOutlined, BulbOutlined, SearchOutlined } from '@ant-design/icons';
 
 const { Title, Paragraph, Text } = Typography;
@@ -55,6 +56,7 @@ const AiAnalysisDashboard = () => {
     }
   };
 
+  // 保留 columns 供底部的“近期重点关注个股”列表使用
   const columns = [
     { title: '股票名称', dataIndex: 'name', key: 'name', width: 150, render: (text, record) => <Text strong>{record.code} {text}</Text> },
     { title: '现价', dataIndex: 'price', key: 'price', width: 100, align: 'center' },
@@ -80,7 +82,6 @@ const AiAnalysisDashboard = () => {
       title: '理由', 
       dataIndex: 'reason', 
       key: 'reason',
-      // 移除 ellipsis，改用自动换行以显示完整内容
       render: (text) => <div style={{ whiteSpace: 'normal', wordBreak: 'break-all', textAlign: 'justify' }}>{text}</div>
     },
   ];
@@ -113,15 +114,61 @@ const AiAnalysisDashboard = () => {
                 loading={searching}
               />
               
+              {/* 【核心重构区域】：将原来的 Table 替换为排版更清晰的独立分析报告卡片 */}
               {singleStockResult && (
-                <div style={{ marginTop: '10px', background: '#fff', padding: '16px', borderRadius: '8px', border: '1px solid #d6e4ff' }}>
-                  <Table
-                    dataSource={[singleStockResult]}
-                    columns={columns}
-                    pagination={false}
-                    rowKey="code"
-                    size="middle"
-                  />
+                <div style={{ marginTop: '10px', background: '#fff', padding: '24px', borderRadius: '8px', border: '1px solid #d6e4ff' }}>
+                  {/* 报告头部：股票名与标签 */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                    <Title level={4} style={{ margin: 0 }}>
+                      {singleStockResult.name} <Text type="secondary" style={{ fontSize: '16px', fontWeight: 'normal' }}>({singleStockResult.code})</Text>
+                    </Title>
+                    <Tag 
+                      color={getRecommendationTag(singleStockResult.recommendation).color} 
+                      icon={getRecommendationTag(singleStockResult.recommendation).icon}
+                      style={{ fontSize: '14px', padding: '4px 12px', margin: 0 }}
+                    >
+                      {singleStockResult.recommendation}
+                    </Tag>
+                  </div>
+                  
+                  {/* 核心数据区 */}
+                  <Descriptions column={{ xxl: 3, xl: 3, lg: 3, md: 3, sm: 1, xs: 1 }} bordered size="middle">
+                    <Descriptions.Item label="当前现价">
+                      <Text strong style={{ fontSize: '16px' }}>¥ {singleStockResult.price}</Text>
+                    </Descriptions.Item>
+                    <Descriptions.Item label="目标止盈价 (TP)">
+                      <Text type="danger" strong>{singleStockResult.tp || '--'}</Text>
+                    </Descriptions.Item>
+                    <Descriptions.Item label="参考止损价 (SL)">
+                      <Text type="success" strong>{singleStockResult.sl || '--'}</Text>
+                    </Descriptions.Item>
+                  </Descriptions>
+
+                  <Divider dashed style={{ margin: '20px 0' }} />
+                  
+                  {/* 详细分析理由区 */}
+                  <div>
+                    <Title level={5} style={{ marginBottom: 12, color: '#1890ff' }}>
+                      <BulbOutlined style={{ marginRight: 6 }}/> AI 分析逻辑
+                    </Title>
+                    <div style={{ 
+                      backgroundColor: '#f8f9fa', 
+                      padding: '16px', 
+                      borderRadius: '6px',
+                      borderLeft: '4px solid #1890ff'
+                    }}>
+                      <Paragraph style={{ 
+                        fontSize: '15px', 
+                        lineHeight: '1.8', 
+                        color: '#333',
+                        textAlign: 'justify',
+                        marginBottom: 0,
+                        whiteSpace: 'pre-wrap' // 保留长文本的换行
+                      }}>
+                        {singleStockResult.reason}
+                      </Paragraph>
+                    </div>
+                  </div>
                 </div>
               )}
             </Space>
@@ -138,7 +185,7 @@ const AiAnalysisDashboard = () => {
           </Card>
         </Col>
 
-        {/* 热门个股列表 */}
+        {/* 热门个股列表 (继续使用原来的 Table 渲染) */}
         <Col span={24}>
           <Card bordered={false} style={{ boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
             <Title level={3}>近期重点关注个股</Title>

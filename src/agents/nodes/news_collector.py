@@ -80,6 +80,7 @@ def news_collector_node_stock(state: Agent_Stock_State):
     1. 整合该股票最近的重大公告、业绩预告或媒体关注焦点。
     2. 搜集来自权威金融机构（如 site:jpmorgan.com, site:goldmansachs.com, site:morganstanley.com）关于该行业或具体公司的评价。
     3. 总结当前对该股影响最显著的 3 条核心新闻。
+    4.必须是最近一周的新闻，如果没有明显新闻则可以返回 无明显利好利空新闻
     
     输出要求：
     - 语言简洁专业，总字数控制在 200 字以内。

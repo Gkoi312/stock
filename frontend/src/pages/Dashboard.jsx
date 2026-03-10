@@ -48,7 +48,7 @@ const Dashboard = () => {
 
     socket.on('disconnect', () => {
       console.log('Disconnected from Socket.IO')
-      message.warn('已断开与实时数据流的连接')
+      message.warning('已断开与实时数据流的连接');
     })
 
     socket.on('connect_error', (error) => {

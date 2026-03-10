@@ -2,7 +2,8 @@
 import sys
 import os
 from typing import Any, Dict
-
+import json
+import re
 # 确保项目根目录在导入路径中
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 if project_root not in sys.path:
@@ -52,7 +53,7 @@ def main():
     except Exception as e:
         print(f"\n[运行时发生错误]: {e}")
 
-def run_agent_logic(stock_code: str) -> Dict[str, Any]:
+async def run_agent_logic(stock_code: str):
     """核心分析逻辑，供 CLI 和 API 共用"""
     app = create_agent_by_stock_code_graph()
     inputs = {
@@ -64,7 +65,57 @@ def run_agent_logic(stock_code: str) -> Dict[str, Any]:
         "final_report": "" # 确保包含报告输出字段
     }
     # 运行图并获取最终状态
-    return app.invoke(inputs)
+    final_state=app.invoke(inputs)
+    print(f"jjjjj:\n {final_state.get('final_report')}")
+    finall_state = {
+    "final_report": {
+        "stock_details": [
+                {
+                "name": "中兴通讯",
+                "code": "000063",
+                "price": 37.84,
+                "recommendation": "观望",
+                "tp": 40.50,
+                "sl": 36.30,
+                "reason": "公司基本面稳健，受益于全球电信资本开支复苏及AI算力需求..."
+                }
+            ]
+        }
+    }
+    report_json = clean_and_parse_llm_json(final_state.get("final_report"))
+    print(f"jjj2jjj:\n{report_json}")
+    return  report_json
+
+def clean_and_parse_llm_json(raw_text):
+    """
+    清洗大模型返回的带有 Markdown 标记的 JSON 字符串，并将其解析为 Python 字典。
+    """
+    if not raw_text:
+        return None
+
+    # 1. 尝试使用正则表达式匹配 ```json 和 ``` 之间的内容
+    match = re.search(r'```(?:json)?(.*?)```', raw_text, re.DOTALL | re.IGNORECASE)
+    
+    if match:
+        json_str = match.group(1).strip()
+    else:
+        # 2. 如果没有 Markdown 标记，尝试直接截取第一个 '{' 和最后一个 '}' 之间的内容
+        start_idx = raw_text.find('{')
+        end_idx = raw_text.rfind('}')
+        
+        if start_idx != -1 and end_idx != -1:
+            json_str = raw_text[start_idx:end_idx+1]
+        else:
+            # 3. 如果都没有，假设它本身就是一个干净的 JSON 字符串
+            json_str = raw_text.strip()
+
+    # 4. 解析为 Python 字典
+    try:
+        parsed_data = json.loads(json_str)
+        return parsed_data
+    except json.JSONDecodeError as e:
+        print(f"JSON 解析失败: {e}\n原始提取的字符串: {json_str}")
+        return None
 
 if __name__ == "__main__":
     main()

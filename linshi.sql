@@ -1,5 +1,21 @@
 -- 批量插入股票板块映射数据
 -- 包含冲突处理：如果主键冲突，则更新 is_core_member 状态
+CREATE TABLE `stock_sector_mapping` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY COMMENT '自增主键',
+  `sector_name` VARCHAR(100) NOT NULL COMMENT '行业/板块名称',
+  `sector_code` VARCHAR(20) NOT NULL COMMENT '行业/板块代码 (如 BK0428)',
+  `stock_code` VARCHAR(20) NOT NULL COMMENT '股票代码 (如 600795)',
+  `stock_name` VARCHAR(100) NOT NULL COMMENT '股票名称',
+  `is_core_member` TINYINT(1) DEFAULT 0 COMMENT '是否为核心权重股 (1:是, 0:否)',
+  `created_at` DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  `updated_at` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  
+  -- 索引优化
+  INDEX `idx_stock_code` (`stock_code`), -- 方便通过股票查所属行业
+  INDEX `idx_sector_code` (`sector_code`), -- 方便通过行业查所有成分股
+  UNIQUE KEY `uk_sector_stock` (`sector_code`, `stock_code`) -- 防止重复插入同一映射
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='股票所属行业板块映射表';
+
 
 INSERT INTO stock_sector_mapping 
 (sector_name, sector_code, stock_code, stock_name, is_core_member, created_at) 

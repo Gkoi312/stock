@@ -94,8 +94,8 @@ def analyst_node(state: Agent_Stock_State):
     # 1. 构造强约束的 Prompt
     prompt = f"""
     你是一名顶级基金经理。请结合市场热点和情绪，以及多空两个观点和裁判的观点，总结提炼思考，生成一份结构化的投资报告，判断当前是买入/观望/卖出。
+     你需要思考多空的观点和裁判观点哪个更有力并给出建议，尽量不要给出观望的态度
     【热点新闻】: {news}
-    【量化指标】: {stock_data}
     【历史数据】: {history_records}
     【多空和裁判判断】:{judge_report}
     要求严格按以下 JSON 格式返回，不要包含任何其他说明文字或 Markdown 标签：
@@ -106,14 +106,13 @@ def analyst_node(state: Agent_Stock_State):
                 "code": "股票代码",
                 "price": "当前价格",
                 "recommendation": "买入/观望/卖出",
-                "tp": "止盈点价格 (仅买入时提供，否则为null)",
-                "sl": "止损点价格 (仅买入时提供，否则为null)",
+                "tp": "止盈点价格 ",
+                "sl": "止损点价格 ",
                 "reason": "简短建议理由300字"
             }}
         ]
     }}
     """
-    
     try:
         # 2. 调用模型并解析 JSON
         response = llm.invoke(prompt)
@@ -132,8 +131,7 @@ def analyst_node(state: Agent_Stock_State):
         # 4. 返回结果
         # 同时返回字符串报告（展示用）和原始字典（后续存库用）
         return {
-            "final_report": report_data,
-            #"structured_results": report_data['stock_details']
+            "final_report": response.content
         }
 
     except Exception as e:
