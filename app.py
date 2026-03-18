@@ -264,11 +264,18 @@ def api_get_stock_report():
         return jsonify({"status": "error", "msg": "Stock code is required."}), 400
     
     stock_code = data['stock_code']
+    client_id = data.get('client_id') # 可选的客户端ID，用于定向推送
     
+    def emit_progress(event, payload):
+        if client_id:
+            socketio.emit(event, payload, room=client_id)
+        else:
+            socketio.emit(event, payload)
+
     try:
         # 2. 异步逻辑处理 (确保 run_agent_logic 内部没有阻塞)
-        # 注意：在 Flask (同步框架) 中运行 asyncio.run 是可行的，但要确保环境支持
-        final_report = asyncio.run(run_agent_logic(stock_code))
+        # 传入 emit_callback 以支持流式进度推送
+        final_report = asyncio.run(run_agent_logic(stock_code, emit_callback=emit_progress))
         
         # 3. 解析 JSON (增加异常处理，防止 agent 返回的不是合法 JSON 字符串)
         if isinstance(final_report, str):

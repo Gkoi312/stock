@@ -12,6 +12,7 @@ APScheduler
 Flask-Bcrypt
 PyJWT
 ddgs
+tavily
 # 核心框架
 langchain
 langchain-core

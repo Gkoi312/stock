@@ -53,7 +53,7 @@ def main():
     except Exception as e:
         print(f"\n[运行时发生错误]: {e}")
 
-async def run_agent_logic(stock_code: str):
+async def run_agent_logic(stock_code: str, emit_callback=None):
     """核心分析逻辑，供 CLI 和 API 共用"""
     app = create_agent_by_stock_code_graph()
     inputs = {
@@ -64,27 +64,42 @@ async def run_agent_logic(stock_code: str):
         "news": "",
         "final_report": "" # 确保包含报告输出字段
     }
+    
     # 运行图并获取最终状态
-    final_state=app.invoke(inputs)
+    final_state = inputs
+    if emit_callback:
+        try:
+            for output in app.stream(inputs):
+                for key, value in output.items():
+                    if key == "news_collector":
+                        emit_callback('ai_status', {'msg': '正在分析新闻热点'})
+                        emit_callback('ai_chunk', {'text': '【新闻热点】\n' + str(value.get('news', '')) + '\n\n'})
+                    elif key == "bull_analyst_node":
+                        emit_callback('ai_status', {'msg': '正在分析上涨动力'})
+                        emit_callback('ai_chunk', {'text': '【多头观点】\n' + str(value.get('bull_view', '')) + '\n\n'})
+                    elif key == "bear_analyst_node":
+                        emit_callback('ai_status', {'msg': '正在分析下跌动力'})
+                        emit_callback('ai_chunk', {'text': '【空头观点】\n' + str(value.get('bear_view', '')) + '\n\n'})
+                    elif key == "judge_analyst_node":
+                        emit_callback('ai_status', {'msg': '正在进行最终裁决'})
+                        emit_callback('ai_chunk', {'text': '【综合分析】\n' + str(value.get('judge_report', '')) + '\n\n'})
+                    
+                    if isinstance(value, dict):
+                        final_state.update(value)
+        except Exception as e:
+            emit_callback('ai_error', {'code': 500, 'msg': str(e)})
+            raise e
+    else:
+        final_state = app.invoke(inputs)
+
     print(f"jjjjj:\n {final_state.get('final_report')}")
-    finall_state = {
-    "final_report": {
-        "stock_details": [
-                {
-                "name": "中兴通讯",
-                "code": "000063",
-                "price": 37.84,
-                "recommendation": "观望",
-                "tp": 40.50,
-                "sl": 36.30,
-                "reason": "公司基本面稳健，受益于全球电信资本开支复苏及AI算力需求..."
-                }
-            ]
-        }
-    }
     report_json = clean_and_parse_llm_json(final_state.get("final_report"))
     print(f"jjj2jjj:\n{report_json}")
-    return  report_json
+    
+    if emit_callback and report_json:
+        emit_callback('ai_finish', {'result': report_json})
+        
+    return report_json
 
 def clean_and_parse_llm_json(raw_text):
     """

@@ -3,7 +3,7 @@ from ..schemas import Agent_Stock_State
 from ..agent_config import llm, search_tool
 import json
 import logging
-
+from tavily import TavilyClient
 logger = logging.getLogger(__name__)
 def news_collector_node(state: AgentState):
     """
@@ -74,13 +74,12 @@ def news_collector_node_stock(state: Agent_Stock_State):
     logger.info(f"🔍 正在搜集股票 {stock_code} 及其行业 ({target_sector}) 的最新资讯...")
 
     prompt_combined = f"""
-    你是一名资深的金融新闻调查员。请针对股票代码为 '{stock_code}' 的公司及其所属板块 '{target_sector}' 执行以下调查任务：
+    你是一名资深的金融新闻调查员。请针对股票代码为 '{stock_code}' 的公司及其所属行业 '{target_sector}' 执行以下调查任务：
     
     任务要求：
     1. 整合该股票最近的重大公告、业绩预告或媒体关注焦点。
-    2. 搜集来自权威金融机构（如 site:jpmorgan.com, site:goldmansachs.com, site:morganstanley.com）关于该行业或具体公司的评价。
-    3. 总结当前对该股影响最显著的 3 条核心新闻。
-    4.必须是最近一周的新闻，如果没有明显新闻则可以返回 无明显利好利空新闻
+    3. 搜集可能会影响该行业的新闻材料
+    3. 从金融角度总结当前对该股和行业影响最显著的 3 条核心新闻并给出对股价的变化影响程度（-1，1），1为上涨最大影响，-1是下跌最大影响
     
     输出要求：
     - 语言简洁专业，总字数控制在 200 字以内。
@@ -145,3 +144,22 @@ def parse_gemini_response(response):
     except Exception as e:
         logging.error(f"❌ 解析失败: {e}")
         return [], [],[]
+    
+def getStockFinace(stockcode:str) :
+    serchwords = f"""{stockcode}业绩财报"""
+    tavilyResponse =serch(serchwords)
+
+    return None
+def serch( queryWords:str):
+    # To install: pip install tavily-python
+
+    client = TavilyClient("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")
+    response = client.search(
+        query=queryWords,
+        search_depth="advanced",
+        max_results=3,
+        time_range="week"
+    )
+    print(response)
+
+    return response

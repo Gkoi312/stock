@@ -91,7 +91,7 @@ def get_stock_detail_data(state:Agent_Stock_State):
     db = MySQLDatabase(config['mysql_config'])
     stock_code = state.get("stock_code",[])
     target_code= db.get_sectors_by_stock(stock_code)
-    history_records= db.get_stock_indicators_history_list(stock_code,30)
+    history_records= db.get_stock_indicators_history_list(stock_code,30)#todo
     recent_result = db.get_recent_analysis(stock_code,1)
 
     return {"stock_data":recent_result,"history_records":history_records ,"target_code":target_code }

@@ -65,9 +65,9 @@ export const getAiAnalysis = async () => {
   }
 };
 
-export const analyzeStock = async (stockCode) => {
+export const analyzeStock = async (stockCode, clientId = null) => {
   try {
-    const response = await api.post('/analysis/ai/stock', { stock_code: stockCode },{ timeout: 6000000 });
+    const response = await api.post('/analysis/ai/stock', { stock_code: stockCode, client_id: clientId },{ timeout: 6000000 });
     
     // 假设后端返回 { status: "success", data: { stock_details: [{...}] } }
     // 需要安全地提取出数组的第一项

@@ -66,7 +66,13 @@ def get_deepseek_llm():
             openai_api_key="sk-33e626db43a848a396fdceaa0cfce9c9",
             openai_api_base="https://api.deepseek.com", # DeepSeek 官方接口地址
         )
-
+def get_doubao_llm():
+    return ChatOpenAI(
+            model="doubao-seed-2-0-pro-260215",
+            temperature=0.5,
+            openai_api_key="8b63344a-cbcc-43a5-b4d1-828f5948f195",
+            openai_api_base="https://ark.cn-beijing.volces.com/api/v3", #  官方接口地址
+        )
 # ============================================================
 # 导出实例
 # ============================================================
@@ -74,7 +80,7 @@ def get_deepseek_llm():
 # 初始化 LLM
 try:
     #llm = get_gemini_llm()
-    llm= get_deepseek_llm()
+    llm= get_doubao_llm()
 except Exception as e:
     print(f"⚠️ 模型初始化失败: {e}")
     # 提供一个兜底或者是让程序报错退出，视需求而定

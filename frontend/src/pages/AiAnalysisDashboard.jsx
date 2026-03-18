@@ -1,12 +1,15 @@
 // /Users/zhangtengda/quanlai/frontend/src/pages/AiAnalysisDashboard.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { getAiAnalysis, analyzeStock } from '../services/api';
-// 【引入补充】：增加了 Descriptions 和 Divider
-import { Card, Table, Spin, Typography, Tag, Row, Col, Input, Space, message, Descriptions, Divider } from 'antd';
-import { RiseOutlined, FallOutlined, DashOutlined, BulbOutlined, SearchOutlined } from '@ant-design/icons';
+import { Card, Table, Spin, Typography, Tag, Row, Col, Input, Space, message, Descriptions, Divider, Timeline } from 'antd';
+import { RiseOutlined, FallOutlined, DashOutlined, BulbOutlined, SearchOutlined, LoadingOutlined } from '@ant-design/icons';
+import { io } from 'socket.io-client';
 
 const { Title, Paragraph, Text } = Typography;
 const { Search } = Input;
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://8.130.20.115:5000/api'
+const SOCKET_IO_URL = API_BASE_URL.replace('/api', '')
 
 // 根据建议类型返回不同的颜色和图标
 const getRecommendationTag = (recommendation) => {
@@ -24,6 +27,11 @@ const AiAnalysisDashboard = () => {
   const [singleStockResult, setSingleStockResult] = useState(null);
   const [searching, setSearching] = useState(false);
 
+  // AI 实时反馈相关状态
+  const [analysisLogs, setAnalysisLogs] = useState([]);
+  const [currentReason, setCurrentReason] = useState("");
+  const socketRef = useRef(null);
+
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -37,6 +45,42 @@ const AiAnalysisDashboard = () => {
       }
     };
     fetchData();
+
+    // 建立 Socket 连接
+    const socket = io(SOCKET_IO_URL);
+    socketRef.current = socket;
+
+    socket.on('connect', () => {
+      console.log('Connected to Socket.IO');
+    });
+
+    socket.on('ai_status', (data) => {
+      setAnalysisLogs(prev => [...prev, { time: new Date().toLocaleTimeString(), msg: data.msg }]);
+    });
+
+    socket.on('ai_chunk', (data) => {
+      setCurrentReason(prev => prev + data.text);
+    });
+
+    socket.on('ai_finish', (data) => {
+      setSearching(false);
+      // 后端返回的是 { result: { stock_details: [{...}] } }
+      if (data.result && data.result.stock_details && data.result.stock_details.length > 0) {
+        setSingleStockResult(data.result.stock_details[0]);
+      } else {
+        setSingleStockResult(data.result);
+      }
+      message.success('AI 分析全链路执行完毕');
+    });
+
+    socket.on('ai_error', (data) => {
+      setSearching(false);
+      message.error(`分析中断: ${data.msg}`);
+    });
+
+    return () => {
+      socket.disconnect();
+    };
   }, []);
 
   const handleSingleStockSearch = async (value) => {
@@ -44,15 +88,25 @@ const AiAnalysisDashboard = () => {
       message.warning('请输入股票代码');
       return;
     }
+    
+    // 重置状态
+    setAnalysisLogs([{ time: new Date().toLocaleTimeString(), msg: '正在初始化分析引擎...' }]);
+    setCurrentReason("");
+    setSingleStockResult(null);
+    setSearching(true);
+
     try {
-      setSearching(true);
-      const result = await analyzeStock(value);
-      setSingleStockResult(result);
-      message.success(`成功获取股票 ${value} 的AI分析结果`);
+      const clientId = socketRef.current?.id;
+      const result = await analyzeStock(value, clientId);
+      // HTTP 请求返回的兜底：如果 socket 断开或者没收到 finish
+      if (result) {
+        setSingleStockResult(result);
+        setSearching(false);
+      }
     } catch (error) {
-      message.error('个股分析失败');
-    } finally {
+      console.error('分析请求发起失败:', error);
       setSearching(false);
+      message.error('请求失败，请检查网络');
     }
   };
 
@@ -113,8 +167,8 @@ const AiAnalysisDashboard = () => {
                 onSearch={handleSingleStockSearch}
                 loading={searching}
               />
-              
-              {/* 【核心重构区域】：将原来的 Table 替换为排版更清晰的独立分析报告卡片 */}
+
+              {/* 分析完成后的独立分析报告卡片 */}
               {singleStockResult && (
                 <div style={{ marginTop: '10px', background: '#fff', padding: '24px', borderRadius: '8px', border: '1px solid #d6e4ff' }}>
                   {/* 报告头部：股票名与标签 */}
@@ -149,7 +203,7 @@ const AiAnalysisDashboard = () => {
                   {/* 详细分析理由区 */}
                   <div>
                     <Title level={5} style={{ marginBottom: 12, color: '#1890ff' }}>
-                      <BulbOutlined style={{ marginRight: 6 }}/> AI 分析逻辑
+                      <BulbOutlined style={{ marginRight: 6 }}/> AI 分析最终结论
                     </Title>
                     <div style={{ 
                       backgroundColor: '#f8f9fa', 
@@ -170,6 +224,37 @@ const AiAnalysisDashboard = () => {
                     </div>
                   </div>
                 </div>
+              )}
+
+              {/* 实时分析进度时间轴 */}
+              {(searching || analysisLogs.length > 1) && (
+                <div style={{ marginTop: '20px', padding: '16px', background: '#fff', borderRadius: '8px' }}>
+                  <Title level={5} style={{ marginBottom: 16 }}>分析实时进度</Title>
+                  <Timeline mode="left">
+                    {analysisLogs.map((log, index) => (
+                      <Timeline.Item 
+                        key={index} 
+                        color={index === analysisLogs.length - 1 && searching ? 'blue' : 'green'}
+                      >
+                        <Text type="secondary" style={{ fontSize: '12px' }}>[{log.time}]</Text> {log.msg}
+                      </Timeline.Item>
+                    ))}
+                    {searching && (
+                      <Timeline.Item dot={<LoadingOutlined style={{ fontSize: '16px' }} />} color="blue">
+                        AI 正在深度思考中...
+                      </Timeline.Item>
+                    )}
+                  </Timeline>
+                </div>
+              )}
+
+              {/* 实时流式分析理由 */}
+              {currentReason && (
+                <Card title="AI 实时推理过程" size="small" style={{ marginTop: '10px' }}>
+                  <Paragraph style={{ whiteSpace: 'pre-wrap', color: '#666', fontSize: '14px' }}>
+                    {currentReason}
+                  </Paragraph>
+                </Card>
               )}
             </Space>
           </Card>
