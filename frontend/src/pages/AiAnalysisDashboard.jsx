@@ -1,14 +1,14 @@
 // /Users/zhangtengda/quanlai/frontend/src/pages/AiAnalysisDashboard.jsx
 import React, { useState, useEffect, useRef } from 'react';
 import { getAiAnalysis, analyzeStock } from '../services/api';
-import { Card, Table, Spin, Typography, Tag, Row, Col, Input, Space, message, Descriptions, Divider, Timeline } from 'antd';
-import { RiseOutlined, FallOutlined, DashOutlined, BulbOutlined, SearchOutlined, LoadingOutlined } from '@ant-design/icons';
+import { Card, Table, Spin, Typography, Tag, Row, Col, Input, Space, Select, message, Descriptions, Divider, Timeline } from 'antd';
+import { RiseOutlined, FallOutlined, DashOutlined, BulbOutlined, SearchOutlined, LoadingOutlined, RobotOutlined } from '@ant-design/icons';
 import { io } from 'socket.io-client';
 
 const { Title, Paragraph, Text } = Typography;
 const { Search } = Input;
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://8.130.20.115:5000/api'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'
 const SOCKET_IO_URL = API_BASE_URL.replace('/api', '')
 
 // 根据建议类型返回不同的颜色和图标
@@ -26,6 +26,8 @@ const AiAnalysisDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [singleStockResult, setSingleStockResult] = useState(null);
   const [searching, setSearching] = useState(false);
+
+  const [selectedModel, setSelectedModel] = useState('doubao');
 
   // AI 实时反馈相关状态
   const [analysisLogs, setAnalysisLogs] = useState([]);
@@ -97,7 +99,7 @@ const AiAnalysisDashboard = () => {
 
     try {
       const clientId = socketRef.current?.id;
-      const result = await analyzeStock(value, clientId);
+      const result = await analyzeStock(value, clientId, selectedModel);
       // HTTP 请求返回的兜底：如果 socket 断开或者没收到 finish
       if (result) {
         setSingleStockResult(result);
@@ -159,6 +161,21 @@ const AiAnalysisDashboard = () => {
             title={<Space><SearchOutlined /> AI 个股深度分析</Space>}
           >
             <Space direction="vertical" style={{ width: '100%' }} size="large">
+              <Space wrap>
+                <RobotOutlined style={{ color: '#722ed1' }} />
+                <span style={{ color: '#555' }}>选择分析模型：</span>
+                <Select
+                  value={selectedModel}
+                  onChange={setSelectedModel}
+                  size="large"
+                  style={{ width: 200 }}
+                  disabled={searching}
+                  options={[
+                    { value: 'doubao', label: '豆包 (Doubao)' },
+                    { value: 'deepseek', label: 'DeepSeek' },
+                  ]}
+                />
+              </Space>
               <Search
                 placeholder="输入股票代码（如 000001）即刻开启AI智能诊断"
                 allowClear

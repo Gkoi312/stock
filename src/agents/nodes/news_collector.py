@@ -3,6 +3,7 @@ from ..schemas import Agent_Stock_State
 from ..agent_config import llm, search_tool
 import json
 import logging
+from ..agent_config import llm as default_llm
 from tavily import TavilyClient
 logger = logging.getLogger(__name__)
 def news_collector_node(state: AgentState):
@@ -44,7 +45,7 @@ def news_collector_node(state: AgentState):
         "news": ["1.新闻条目A; 2.新闻条目B..."]
     }}
 """
-    
+    llm = state.get("llm") or default_llm
     # 调用一次 LLM
     response = llm.invoke(prompt_combined)
     

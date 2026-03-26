@@ -1,6 +1,6 @@
 from ..schemas import AgentState
 from ..schemas import Agent_Stock_State
-from ..agent_config import llm
+from ..agent_config import llm as default_llm
 import logging
 import json
 logger = logging.getLogger(__name__)
@@ -46,16 +46,18 @@ def analyst_node(state: AgentState):
     
     try:
         # 2. 调用模型并解析 JSON
-        response = llm.invoke(prompt)
+        _llm = state.get("llm") or default_llm
+        print(f"{_llm}")
+        response = _llm.invoke(prompt)
         logging.info(f"f:llm返回信息: {response}")
         content = response.content.strip()
-        
+
         # 清洗可能存在的 Markdown 格式
         if content.startswith("```json"): content = content[7:]
         if content.endswith("```"): content = content[:-3]
-        
+
         report_data = json.loads(content)
-        
+
         # 3. 组装 Markdown 格式的最终报告（给人看的）
         final_markdown = f"## 📈 市场分析建议\n\n{report_data['market_analysis']}\n\n"
         final_markdown += "## 🔍 个股分析详情\n\n"
@@ -93,11 +95,22 @@ def analyst_node(state: Agent_Stock_State):
 
     # 1. 构造强约束的 Prompt
     prompt = f"""
-    你是一名顶级基金经理。请结合市场热点和情绪，以及多空两个观点和裁判的观点，总结提炼思考，生成一份结构化的投资报告，判断当前是买入/观望/卖出。
-     你需要思考多空的观点和裁判观点哪个更有力并给出建议，尽量不要给出观望的态度
+    你是一名顶级基金经理。以及多空两个观点和裁判的观点，总结提炼思考，生成一份结构化的投资报告，判断当前是买入/观望/卖出。
+您的建议：基于最有说服力论点的明确立场。
+理由：解释为什么这些论点导致您的结论。
+战略行动：实施建议的具体步骤。
+📊 目标价格分析：基于所有可用报告（基本面、新闻、情绪），提供全面的目标价格区间和具体价格目标。考虑：
+- 基本面报告中的基本估值
+- 新闻对价格预期的影响
+- 情绪驱动的价格调整
+- 技术支撑/阻力位
+- 风险调整价格情景（保守、基准、乐观）
+- 价格目标的时间范围（1个月、3个月、6个月）
+💰 您必须提供具体的目标价格 - 不要回复"无法确定"或"需要更多信息"。
     【热点新闻】: {news}
+    【量化指标】: {stock_data}
     【历史数据】: {history_records}
-    【多空和裁判判断】:{judge_report}
+    【多空观点和裁判判断】:{judge_report}
     要求严格按以下 JSON 格式返回，不要包含任何其他说明文字或 Markdown 标签：
     {{
         "stock_details": [
@@ -115,7 +128,8 @@ def analyst_node(state: Agent_Stock_State):
     """
     try:
         # 2. 调用模型并解析 JSON
-        response = llm.invoke(prompt)
+        _llm = state.get("llm") or default_llm
+        response = _llm.invoke(prompt)
         logging.info(f"f:llm返回信息: {response}")
         logger.info(f"llm:{response}")
         print(f"llm{response.content}")

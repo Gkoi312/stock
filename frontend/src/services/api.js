@@ -1,6 +1,6 @@
 import axios from 'axios'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://8.130.20.115:5000/api'
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -65,9 +65,9 @@ export const getAiAnalysis = async () => {
   }
 };
 
-export const analyzeStock = async (stockCode, clientId = null) => {
+export const analyzeStock = async (stockCode, clientId = null, model = null) => {
   try {
-    const response = await api.post('/analysis/ai/stock', { stock_code: stockCode, client_id: clientId },{ timeout: 6000000 });
+    const response = await api.post('/analysis/ai/stock', { stock_code: stockCode, client_id: clientId, model },{ timeout: 6000000 });
     
     // 假设后端返回 { status: "success", data: { stock_details: [{...}] } }
     // 需要安全地提取出数组的第一项

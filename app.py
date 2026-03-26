@@ -264,7 +264,8 @@ def api_get_stock_report():
         return jsonify({"status": "error", "msg": "Stock code is required."}), 400
     
     stock_code = data['stock_code']
-    client_id = data.get('client_id') # 可选的客户端ID，用于定向推送
+    client_id = data.get('client_id')  # 可选的客户端ID，用于定向推送
+    model = data.get('model')          # 可选的模型选择，如 'doubao', 'deepseek', 'gemini'
     
     def emit_progress(event, payload):
         if client_id:
@@ -275,7 +276,7 @@ def api_get_stock_report():
     try:
         # 2. 异步逻辑处理 (确保 run_agent_logic 内部没有阻塞)
         # 传入 emit_callback 以支持流式进度推送
-        final_report = asyncio.run(run_agent_logic(stock_code, emit_callback=emit_progress))
+        final_report = asyncio.run(run_agent_logic(stock_code, emit_callback=emit_progress, model=model))
         
         # 3. 解析 JSON (增加异常处理，防止 agent 返回的不是合法 JSON 字符串)
         if isinstance(final_report, str):

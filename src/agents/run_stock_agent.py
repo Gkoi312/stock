@@ -10,6 +10,7 @@ if project_root not in sys.path:
     sys.path.insert(0, project_root)
 
 from src.agents.graph import create_agent_by_stock_code_graph
+from src.agents.agent_config import get_llm_by_provider
 
 def main():
     """
@@ -53,16 +54,18 @@ def main():
     except Exception as e:
         print(f"\n[运行时发生错误]: {e}")
 
-async def run_agent_logic(stock_code: str, emit_callback=None):
+async def run_agent_logic(stock_code: str, emit_callback=None, model: str = None):
     """核心分析逻辑，供 CLI 和 API 共用"""
     app = create_agent_by_stock_code_graph()
+    llm_instance = get_llm_by_provider(model) if model else None
     inputs = {
         "stock_code": stock_code,
         "target_code": "",
         "stock_data": [],
         "history_records": [],
         "news": "",
-        "final_report": "" # 确保包含报告输出字段
+        "final_report": "",  # 确保包含报告输出字段
+        "llm": llm_instance,
     }
     
     # 运行图并获取最终状态
