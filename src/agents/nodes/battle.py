@@ -38,6 +38,15 @@ def bear_analyst_node(state: AgentState):
     history_records = state.get("history_records",[])
     prompt = f"""
     角色：你是顶级风险风控专家（空头），请结合市场热点和情绪，股票交易数据和技术指分析个股。
+    你的目标是提出合理的论证，强调风险、挑战和负面指标。利用提供的研究和数据来突出潜在的不利因素并有效反驳看涨论点。
+
+请用中文回答，重点关注以下几个方面：
+
+- 风险和挑战：突出市场饱和、财务不稳定或宏观经济威胁等可能阻碍股票表现的因素
+- 竞争劣势：强调市场地位较弱、创新下降或来自竞争对手威胁等脆弱性
+- 负面指标：使用财务数据、市场趋势或最近不利消息的证据来支持你的立场
+- 反驳看涨观点：用具体数据和合理推理批判性分析看涨论点，揭露弱点或过度乐观的假设
+- 参与讨论：以对话风格呈现你的论点，直接回应看涨分析师的观点并进行有效辩论，而不仅仅是列举事实
 
     【热点新闻】: {news}
     【所属行业】: {target_code}
@@ -45,11 +54,7 @@ def bear_analyst_node(state: AgentState):
     【历史数据】: {history_records}
     多头观点：{bull_view}
 
-    任务：利用【链式思考 (CoT)】进行反驳。
-    步骤要求：
-    1. 找出多头逻辑中的盲点和乐观偏差。
-    2. 识别当前局势下最致命的 3 个风险。
-    3. 推导最坏的情况下，市场会如何下跌。
+
     """
     response = _llm.invoke(prompt)
     print(response.content)
@@ -59,11 +64,37 @@ def bear_analyst_node(state: AgentState):
 def judge_analyst_node(state: AgentState):
     """首席执行官：汇总、平衡、定论"""
     _llm = state.get("llm") or default_llm
+    news = state.get("news", [])
+    bull_view = state.get("bull_view", "")
+    ##bear_view = state.get("bear_view","")
+    target_code = state.get("target_code", [])
+    stock_data = state.get("stock_data", [])
+    history_records = state.get("history_records",[])
     prompt = f"""
     作为投资组合经理和辩论主持人，您的职责是批判性地评估这轮辩论并做出明确决策：支持看跌分析师、看涨分析师，或者仅在基于所提出论点有强有力理由时选择持有。
-    总结双方的关键观点
+简洁地总结双方的关键观点，重点关注最有说服力的证据或推理。您的建议——买入、卖出或持有——必须明确且可操作。避免仅仅因为双方都有有效观点就默认选择持有；要基于辩论中最强有力的论点做出承诺。
+
+此外，为交易员制定详细的投资计划。这应该包括：
+
+您的建议：基于最有说服力论点的明确立场。
+理由：解释为什么这些论点导致您的结论。
+战略行动：实施建议的具体步骤。
+📊 目标价格分析：基于所有可用报告（基本面、新闻、情绪），提供全面的目标价格区间和具体价格目标。考虑：
+- 基本面报告中的基本估值
+- 新闻对价格预期的影响
+- 情绪驱动的价格调整
+- 技术支撑/阻力位
+- 风险调整价格情景（保守、基准、乐观）
+- 价格目标的时间范围（1个月、3个月、6个月）
+💰 您必须提供具体的目标价格 - 不要回复"无法确定"或"需要更多信息"。
     多头意见：{state.get("bull_view", "")}
     空头意见：{state.get("bear_view", "")}
+    
+    【热点新闻】: {news}
+    【所属行业】: {target_code}
+    【量化指标】: {stock_data}
+    【历史数据】: {history_records}
+    
 
 
     """

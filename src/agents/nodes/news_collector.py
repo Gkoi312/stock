@@ -95,6 +95,8 @@ def news_collector_node_stock(state: Agent_Stock_State):
     
     try:
         # 调用 LLM
+        llm = state.get("llm") or default_llm
+        logger.info(f"正在调用 LLM 获取个股新闻...LLM: {llm}")
         response = llm.invoke(prompt_combined)
         
         # 处理返回结果（支持列表或字符串内容）

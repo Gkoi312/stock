@@ -72,11 +72,7 @@ def get_doubao_llm():
             temperature=0.5,
             openai_api_key="8b63344a-cbcc-43a5-b4d1-828f5948f195",
             openai_api_base="https://ark.cn-beijing.volces.com/api/v3",
-            model_kwargs={
-            "thinking": {
-                "type": "enabled"  # 开启深度思考
-            }
-        }, #  官方接口地址
+ #  官方接口地址
         )
 def get_llm_by_provider(provider: str):
     """
