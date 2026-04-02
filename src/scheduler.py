@@ -10,7 +10,8 @@ import pandas as pd
 import requests
 import schedule
 
-from src.data_fetcher import get_realtime_data, get_historical_data_from_eastmoney
+import baostock as bs
+from src.data_fetcher import get_realtime_data, get_historical_data_from_eastmoney, fetch_baostock_batch_item
 from src.database import MySQLDatabase
 from src.email_sender import send_email_report
 from src.technical_analysis import TechnicalAnalyzer
@@ -66,9 +67,18 @@ class QuantScheduler:
             logger.info(f"线程{thread_id}: 从数据库加载{stock_code}历史数据: {len(db_data)}天")
             return db_data
 
+        # 批量任务期间 baostock 已统一登录，直接查询
+        if getattr(self, '_baostock_active', False):
+            logger.info(f"线程{thread_id}: 数据库数据不足，从baostock获取{stock_code}历史数据")
+            df = fetch_baostock_batch_item(stock_code, days)
+            if not df.empty:
+                saved_count = self.db.save_historical_data(stock_code, df)
+                logger.info(f"线程{thread_id}: 保存{stock_code}基础数据到数据库: {saved_count}条")
+                return df
+
+        # 降级到东方财富
         logger.info(f"线程{thread_id}: 数据库数据不足，从东方财富获取{stock_code}历史数据")
         eastmoney_data = get_historical_data_from_eastmoney(stock_code, days, self._get_session(thread_id))
-
         if not eastmoney_data.empty:
             saved_count = self.db.save_historical_data(stock_code, eastmoney_data)
             logger.info(f"线程{thread_id}: 保存{stock_code}基础数据到数据库: {saved_count}条")
@@ -203,29 +213,44 @@ class QuantScheduler:
         start_time = time.time()
         all_results, charts = {}, {}
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=self.max_workers) as executor:
-            future_to_stock = {executor.submit(self.analyze_single_stock, code, i % self.max_workers): code for i, code in enumerate(self.stock_pool)}
-            for future in concurrent.futures.as_completed(future_to_stock):
-                stock_code = future_to_stock[future]
-                try:
-                    code, result = future.result()
-                    all_results[code] = result
-                    if result.get('success'):
-                        historical = self.get_historical_data(stock_code, 30, 0)
-                        if not historical.empty:
-                            with self.charts_lock:
-                                indicators = self.tech_calculator.calculate_all(historical)
-                except Exception as e:
-                    logger.error(f"处理{stock_code}结果时出错: {e}")
-                    all_results[stock_code] = {'error': str(e)}
+        # baostock 登录一次，整批任务共享
+        lg = bs.login()
+        self._baostock_active = (lg.error_code == '0')
+        if self._baostock_active:
+            logger.info("baostock 登录成功，批量查询模式启用")
+        else:
+            logger.warning(f"baostock 登录失败: {lg.error_msg}，将使用东方财富接口")
 
-        if all_results:
-            send_email_report(self.config['email_config'], all_results, charts)
+        try:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=self.max_workers) as executor:
+                future_to_stock = {executor.submit(self.analyze_single_stock, code, i % self.max_workers): code for i, code in enumerate(self.stock_pool)}
+                for future in concurrent.futures.as_completed(future_to_stock):
+                    stock_code = future_to_stock[future]
+                    try:
+                        code, result = future.result()
+                        all_results[code] = result
+                        if result.get('success'):
+                            historical = self.get_historical_data(stock_code, 30, 0)
+                            if not historical.empty:
+                                with self.charts_lock:
+                                    self.tech_calculator.calculate_all(historical)
+                    except Exception as e:
+                        logger.error(f"处理{stock_code}结果时出错: {e}")
+                        all_results[stock_code] = {'error': str(e)}
 
-        self.analysis_count += 1
-        self.last_run_time = datetime.now()
-        elapsed_time = time.time() - start_time
-        logger.info(f"分析任务完成，耗时: {elapsed_time:.1f}秒")
+            if all_results:
+                send_email_report(self.config['email_config'], all_results, charts)
+
+            self.analysis_count += 1
+            self.last_run_time = datetime.now()
+            elapsed_time = time.time() - start_time
+            logger.info(f"分析任务完成，耗时: {elapsed_time:.1f}秒")
+        finally:
+            if self._baostock_active:
+                bs.logout()
+                self._baostock_active = False
+                logger.info("baostock 已登出")
+
         ##通知web服务器
         time.sleep(1)
         self.notify_web_server("sucess")

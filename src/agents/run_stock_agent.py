@@ -86,7 +86,9 @@ async def run_agent_logic(stock_code: str, emit_callback=None, model: str = None
                     elif key == "judge_analyst_node":
                         emit_callback('ai_status', {'msg': '正在进行最终裁决'})
                         emit_callback('ai_chunk', {'text': '【综合分析】\n' + str(value.get('judge_report', '')) + '\n\n'})
-                    
+                    elif key == "technical_analyst_node":
+                        emit_callback('ai_status',{'msg':'正在分析技术面分析'})
+                        emit_callback('ai_chunk',{'text':'【技术面分析】\n'+str(value.get('technical_view', '')) + '\n\n'})
                     if isinstance(value, dict):
                         final_state.update(value)
         except Exception as e:

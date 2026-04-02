@@ -22,5 +22,6 @@ class Agent_Stock_State(TypedDict):
     bull_view: str                  # 看多分析观点
     bear_view: str                  # 看空分析观点
     judge_report: str               # 裁判给出的最终 JSON 结论
+    technical_view: str             # 技术面分析结论
     final_report: str
     llm: Any                        # 动态传入的 LLM 实例

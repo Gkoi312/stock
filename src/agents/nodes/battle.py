@@ -10,6 +10,7 @@ def bull_analyst_node(state: Agent_Stock_State):
     _llm = state.get("llm") or default_llm
     target_code = state.get("target_code", [])
     stock_data = state.get("stock_data", [])
+    technical_view = state.get("technical_view",[])
     news = state.get("news",[])
     history_records = state.get("history_records",[])
     prompt = f"""
@@ -17,7 +18,7 @@ def bull_analyst_node(state: Agent_Stock_State):
     【热点新闻】: {news}
     【所属行业】: {target_code}
     【量化指标】: {stock_data}
-    【历史数据】: {history_records}
+    【技术分析】：{technical_view}
     任务：请利用【链式思考 (CoT)】分析为什么当前局势对该股有利？
     步骤要求：
     1. 识别利好因子或者技术指标。
@@ -36,6 +37,7 @@ def bear_analyst_node(state: AgentState):
     target_code = state.get("target_code", [])
     stock_data = state.get("stock_data", [])
     history_records = state.get("history_records",[])
+    technical_view = state.get("technical_view",[])
     prompt = f"""
     角色：你是顶级风险风控专家（空头），请结合市场热点和情绪，股票交易数据和技术指分析个股。
     你的目标是提出合理的论证，强调风险、挑战和负面指标。利用提供的研究和数据来突出潜在的不利因素并有效反驳看涨论点。
@@ -51,7 +53,8 @@ def bear_analyst_node(state: AgentState):
     【热点新闻】: {news}
     【所属行业】: {target_code}
     【量化指标】: {stock_data}
-    【历史数据】: {history_records}
+    
+    【技术分析】：{technical_view}
     多头观点：{bull_view}
 
 
@@ -70,6 +73,7 @@ def judge_analyst_node(state: AgentState):
     target_code = state.get("target_code", [])
     stock_data = state.get("stock_data", [])
     history_records = state.get("history_records",[])
+    technical_view = state.get("technical_view",[])
     prompt = f"""
     作为投资组合经理和辩论主持人，您的职责是批判性地评估这轮辩论并做出明确决策：支持看跌分析师、看涨分析师，或者仅在基于所提出论点有强有力理由时选择持有。
 简洁地总结双方的关键观点，重点关注最有说服力的证据或推理。您的建议——买入、卖出或持有——必须明确且可操作。避免仅仅因为双方都有有效观点就默认选择持有；要基于辩论中最强有力的论点做出承诺。
@@ -84,8 +88,8 @@ def judge_analyst_node(state: AgentState):
 - 新闻对价格预期的影响
 - 情绪驱动的价格调整
 - 技术支撑/阻力位
-- 风险调整价格情景（保守、基准、乐观）
-- 价格目标的时间范围（1个月、3个月、6个月）
+- 根据技术面形势判断短期价格走势（上涨/下跌）
+- 根据行业和趋势判断长期价格走势（上涨/下跌）
 💰 您必须提供具体的目标价格 - 不要回复"无法确定"或"需要更多信息"。
     多头意见：{state.get("bull_view", "")}
     空头意见：{state.get("bear_view", "")}
@@ -94,7 +98,7 @@ def judge_analyst_node(state: AgentState):
     【所属行业】: {target_code}
     【量化指标】: {stock_data}
     【历史数据】: {history_records}
-    
+    【技术分析】：{technical_view}
 
 
     """

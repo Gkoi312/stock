@@ -26,6 +26,18 @@ langchain-google-genai
 # 数据源与工具
 akshare
 duckduckgo-search
+yfinance
+stockstats
+tushare
+baostock
+
+# HTTP / 异步 / 解析
+aiohttp
+beautifulsoup4
+tenacity
+tqdm
+python-dateutil
+openai
 
 # 环境变量管理
 python-dotenv

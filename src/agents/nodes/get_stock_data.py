@@ -1,6 +1,7 @@
 from ..schemas import AgentState
 from ..schemas import Agent_Stock_State
 from ...database import MySQLDatabase
+from config.mysql_config import MYSQL_CONFIG
 import logging
 import json
 from ..agent_config import llm
@@ -11,18 +12,7 @@ def stock_data_node(state: AgentState):
     """
     [数据 Agent] 整合实时数据与本地数据库历史分析
     """
-    MYSQL_CONFIG = {
-    'pool_size': 10,
-    'host': 'localhost',
-    'user': 'guofeng',
-    'password': 'gfadm123.',
-    'database': 'lianghua',
-    'port': 3306,
-    }
-    config = {
-        'mysql_config': MYSQL_CONFIG
-    }
-    db = MySQLDatabase(config['mysql_config'])
+    db = MySQLDatabase(MYSQL_CONFIG)
     #codes = state.get("target_codes", [])
     #if not codes:
     #    return {"stock_data": []}
@@ -76,19 +66,7 @@ def get_stock_detail_data(state:Agent_Stock_State):
     """
     [数据 Agent] 整合实时数据与本地数据库历史分析
     """
-
-    MYSQL_CONFIG = {
-    'pool_size': 10,
-    'host': 'localhost',
-    'user': 'guofeng',
-    'password': 'gfadm123.',
-    'database': 'lianghua',
-    'port': 3306,
-    }
-    config = {
-        'mysql_config': MYSQL_CONFIG
-    }
-    db = MySQLDatabase(config['mysql_config'])
+    db = MySQLDatabase(MYSQL_CONFIG)
     stock_code = state.get("stock_code",[])
     target_code= db.get_sectors_by_stock(stock_code)
     history_records= db.get_stock_indicators_history_list(stock_code,30)#todo

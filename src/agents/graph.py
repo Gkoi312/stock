@@ -5,7 +5,7 @@ from .schemas import Agent_Stock_State
 from .nodes.news_collector import news_collector_node
 from .nodes.get_stock_data import stock_data_node
 from .nodes.analyst import analyst_node
-
+from .nodes.technical import technical_analyst_node
 from .nodes.news_collector import news_collector_node_stock
 from .nodes.get_stock_data import get_stock_detail_data
 from .nodes.battle import bear_analyst_node
@@ -43,10 +43,12 @@ def create_agent_by_stock_code_graph():
     workflow.add_node("bear_analyst_node",bear_analyst_node)
     workflow.add_node("bull_analyst_node",bull_analyst_node)
     workflow.add_node("judge_analyst_node",judge_analyst_node)
+    workflow.add_node("technical_analyst_node",technical_analyst_node)
 
     workflow.set_entry_point("stock_data")
     workflow.add_edge("stock_data","news_collector")
-    workflow.add_edge("news_collector","bull_analyst_node") 
+    workflow.add_edge("news_collector","technical_analyst_node")
+    workflow.add_edge("technical_analyst_node","bull_analyst_node") 
     workflow.add_edge("bull_analyst_node","bear_analyst_node")
     workflow.add_edge("bear_analyst_node","judge_analyst_node")
     workflow.add_edge("judge_analyst_node","analyst")

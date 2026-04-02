@@ -3,7 +3,9 @@ from ..schemas import Agent_Stock_State
 from ..agent_config import llm, search_tool
 import json
 import logging
+from datetime import datetime
 from ..agent_config import llm as default_llm
+from ..dataflows.news.realtime_news import get_realtime_stock_news
 from tavily import TavilyClient
 logger = logging.getLogger(__name__)
 def news_collector_node(state: AgentState):
@@ -71,28 +73,40 @@ def news_collector_node_stock(state: Agent_Stock_State):
     """
     stock_code = state.get("stock_code")
     target_sector = state.get("target_code", "相关行业")
-    
+    curr_date = datetime.now().strftime("%Y-%m-%d")
+
     logger.info(f"🔍 正在搜集股票 {stock_code} 及其行业 ({target_sector}) 的最新资讯...")
 
+    # 1. 调用实时新闻工具获取真实新闻数据
+    realtime_news_text = ""
+    try:
+        logger.info(f"📡 正在调用 get_realtime_stock_news 获取 {stock_code} 实时新闻...")
+        realtime_news_text = get_realtime_stock_news(stock_code, curr_date, hours_back=24)
+        logger.info(f"✅ 实时新闻获取成功，长度: {len(realtime_news_text)}")
+        logger.info(f"{realtime_news_text}")
+    except Exception as e:
+        logger.warning(f"⚠️ 实时新闻获取失败，将由 LLM 自行推断: {e}")
+
     prompt_combined = f"""
-    你是一名资深的金融新闻调查员。请针对股票代码为 '{stock_code}' 的公司及其所属行业 '{target_sector}' 执行以下调查任务：
-    
+    你是一名资深的金融新闻调查员。请针对股票代码为 '{stock_code}' 的公司及其所属行业 '{target_sector}' 执行以下分析任务：
+
+    {'【实时新闻原始数据】（请优先基于以下真实新闻进行分析）：' + realtime_news_text if realtime_news_text else '（实时新闻获取失败，请基于已有知识进行分析）'}
+
     任务要求：
-    1. 整合该股票最近的重大公告、业绩预告或媒体关注焦点。
-    3. 搜集可能会影响该行业的新闻材料
-    3. 从金融角度总结当前对该股和行业影响最显著的 3 条核心新闻并给出对股价的变化影响程度（-1，1），1为上涨最大影响，-1是下跌最大影响
-    
+
+     从金融角度总结当前对该股和行业影响最显著的 3 条核心新闻并给出对股价的变化影响程度（-1，1），1为上涨最大影响，-1是下跌最大影响。
+
     输出要求：
-    - 语言简洁专业，总字数控制在 200 字以内。
+    - 语言简洁专业，总字数控制在 400 字以内。
     - 必须严格返回一个合法的 JSON 对象。
     - 不要包含 Markdown 标记（如 ```json）。
-    
+
     JSON 格式示例：
     {{
         "news": "此处填入总结后的新闻文本材料"
     }}
     """
-    
+
     try:
         # 调用 LLM
         llm = state.get("llm") or default_llm

@@ -1,5 +1,6 @@
 # src/data_fetcher.py
 import logging
+import threading
 import requests
 import pandas as pd
 from datetime import datetime, timedelta
@@ -7,6 +8,8 @@ from typing import Dict, Optional
 import akshare as ak
 
 logger = logging.getLogger(__name__)
+
+_baostock_lock = threading.Lock()
 
 
 
@@ -44,6 +47,78 @@ def get_realtime_data(stock_code: str, session: requests.Session) -> Optional[Di
     return None
 
 
+def _do_baostock_query(stock_code: str, days: int) -> pd.DataFrame:
+    """核心查询逻辑，调用前必须已通过 bs.login() 登录"""
+    import baostock as bs
+
+    end_date = datetime.now()
+    start_date = end_date - timedelta(days=days)
+
+    prefix = 'sh' if stock_code.startswith('6') else 'sz'
+    bs_code = f"{prefix}.{stock_code}"
+
+    rs = bs.query_history_k_data_plus(
+        bs_code,
+        "date,open,high,low,close,volume",
+        start_date=start_date.strftime('%Y-%m-%d'),
+        end_date=end_date.strftime('%Y-%m-%d'),
+        frequency="d",
+        adjustflag="3"  # 前复权
+    )
+
+    records = []
+    while rs.error_code == '0' and rs.next():
+        row = rs.get_row_data()
+        try:
+            records.append({
+                'date': pd.to_datetime(row[0]),
+                'open':   float(row[1]) if row[1] else None,
+                'high':   float(row[2]) if row[2] else None,
+                'low':    float(row[3]) if row[3] else None,
+                'close':  float(row[4]) if row[4] else None,
+                'volume': float(row[5]) if row[5] else None,
+            })
+        except (ValueError, IndexError):
+            continue
+
+    if records:
+        df = pd.DataFrame(records).dropna()
+        df.set_index('date', inplace=True)
+        df.sort_index(inplace=True)
+        logger.info(f"baostock 获取 {stock_code} 历史数据成功: {len(df)} 条")
+        return df[['open', 'high', 'low', 'close', 'volume']]
+
+    logger.warning(f"baostock 未返回 {stock_code} 的有效数据")
+    return pd.DataFrame()
+
+
+def fetch_baostock_batch_item(stock_code: str, days: int) -> pd.DataFrame:
+    """批量模式查询：外部（调度器）已统一登录 baostock，本函数只负责串行查询"""
+    with _baostock_lock:
+        try:
+            return _do_baostock_query(stock_code, days)
+        except Exception as e:
+            logger.error(f"baostock 查询 {stock_code} 失败: {e}")
+            return pd.DataFrame()
+
+
+def get_historical_data_from_baostock(stock_code: str, days: int) -> pd.DataFrame:
+    """独立调用版：自带登录/登出，适合单次使用"""
+    import baostock as bs
+    with _baostock_lock:
+        lg = bs.login()
+        if lg.error_code != '0':
+            logger.error(f"baostock 登录失败: {lg.error_msg}")
+            return pd.DataFrame()
+        try:
+            return _do_baostock_query(stock_code, days)
+        except Exception as e:
+            logger.error(f"baostock 获取 {stock_code} 历史数据失败: {e}")
+            return pd.DataFrame()
+        finally:
+            bs.logout()
+
+
 def get_historical_data_from_eastmoney(stock_code: str, days: int, session: requests.Session) -> pd.DataFrame:
     """从东方财富获取历史数据"""
     try:
@@ -67,38 +142,31 @@ def get_historical_data_from_eastmoney(stock_code: str, days: int, session: requ
         data = response.json()
 
         if data.get('rc') == 0 and 'data' in data and 'klines' in data['data']:
-            klines = data['data']['klines']
             records = []
-
-            for kline in klines:
+            for kline in data['data']['klines']:
                 items = kline.split(',')
-                if len(items) >= 11:
+                if len(items) >= 6:
                     try:
-                        record = {
+                        records.append({
                             'date': pd.to_datetime(items[0]),
-                            'open': float(items[1]),
-                            'close': float(items[2]),
-                            'high': float(items[3]),
-                            'low': float(items[4]),
+                            'open':   float(items[1]),
+                            'close':  float(items[2]),
+                            'high':   float(items[3]),
+                            'low':    float(items[4]),
                             'volume': float(items[5]),
-                        }
-                        records.append(record)
-                    except (ValueError, IndexError) as e:
-                        logger.warning(f"解析数据失败: {kline}, 错误: {e}")
+                        })
+                    except (ValueError, IndexError):
                         continue
 
             if records:
                 df = pd.DataFrame(records)
                 df.set_index('date', inplace=True)
                 df.sort_index(inplace=True)
-                df = df[['open', 'high', 'low', 'close', 'volume']].copy()
-                logger.info(f"成功从东方财富获取{stock_code}历史数据: {len(df)}条记录")
-                return df
-
-        logger.warning(f"东方财富接口返回数据格式异常: {stock_code}")
+                logger.info(f"东方财富获取 {stock_code} 历史数据成功: {len(df)} 条")
+                return df[['open', 'high', 'low', 'close', 'volume']]
 
     except Exception as e:
-        logger.error(f"从东方财富获取{stock_code}历史数据失败: {e}")
+        logger.error(f"东方财富获取 {stock_code} 历史数据失败: {e}")
 
     return pd.DataFrame()
 
