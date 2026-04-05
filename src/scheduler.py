@@ -2,7 +2,7 @@
 import concurrent.futures
 import logging
 import time
-from datetime import datetime
+from datetime import datetime, date
 from threading import Lock
 from typing import Dict, List, Tuple
 
@@ -289,13 +289,39 @@ class QuantScheduler:
             print(f"❌ 发生未知错误: {e}")
 
 
+    def _is_workday(self, today: date) -> bool:
+        """通过 timor.tech API 判断是否为工作日（处理节假日和调休），结果按天缓存"""
+        if hasattr(self, '_workday_cache') and self._workday_cache.get('date') == today:
+            return self._workday_cache['result']
+
+        url = f"https://timor.tech/api/holiday/info/{today.strftime('%Y-%m-%d')}"
+        headers = {"User-Agent": "Mozilla/5.0", "Referer": "https://timor.tech"}
+        try:
+            resp = requests.get(url, headers=headers, timeout=5)
+            resp.raise_for_status()
+            data = resp.json()
+            holiday_info = data.get("holiday")
+            if holiday_info is None:
+                result = today.weekday() < 5
+            else:
+                result = not holiday_info.get("holiday", True)
+        except Exception as e:
+            logger.warning(f"节假日 API 请求失败，降级为星期判断: {e}")
+            result = today.weekday() < 5
+
+        self._workday_cache = {'date': today, 'result': result}
+        return result
+
     def is_trading_hours(self) -> bool:
-        """判断是否为交易时间"""
-        now, weekday = datetime.now(), datetime.now().weekday()
-        if weekday >= 5: return False
+        """判断是否为交易时间（支持中国节假日和调休）"""
+        now = datetime.now()
+        if not self._is_workday(now.date()):
+            return False
         current_time = now.time()
-        morning_start, morning_end = datetime.strptime("09:25", "%H:%M").time(), datetime.strptime("11:35", "%H:%M").time()
-        afternoon_start, afternoon_end = datetime.strptime("12:55", "%H:%M").time(), datetime.strptime("15:05", "%H:%M").time()
+        morning_start  = datetime.strptime("09:25", "%H:%M").time()
+        morning_end    = datetime.strptime("11:35", "%H:%M").time()
+        afternoon_start = datetime.strptime("12:55", "%H:%M").time()
+        afternoon_end  = datetime.strptime("15:05", "%H:%M").time()
         return (morning_start <= current_time <= morning_end) or (afternoon_start <= current_time <= afternoon_end)
 
     def _scheduled_task(self):
