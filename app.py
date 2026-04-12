@@ -22,6 +22,7 @@ from config.email_config import EMAIL_CONFIG
 from config.scheduler_config import SCHEDULER_CONFIG
 from src.scheduler import QuantScheduler
 from src.agents.run_stock_agent import run_agent_logic
+from src.blogs.scheduler import BlogScheduler
 # ===== Logging Configuration =====
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger('FlaskAPI')
@@ -330,7 +331,63 @@ def notify_analysis_complete():
 
 
 
+# ===== 博主来源管理 API =====
+
+@app.route('/api/blog-sources', methods=['GET'])
+@token_required
+def get_blog_sources():
+    return jsonify(db.get_all_blog_sources()), 200
+
+@app.route('/api/blog-sources', methods=['POST'])
+@token_required
+def add_blog_source():
+    data = request.get_json()
+    if not data or not data.get('url') or not data.get('name'):
+        return jsonify({"msg": "name 和 url 为必填项"}), 400
+    new_id = db.add_blog_source(data['name'], data['url'], data.get('platform', '其他'))
+    return jsonify({"msg": "添加成功", "id": new_id}), 201
+
+@app.route('/api/blog-sources/<int:source_id>', methods=['PUT'])
+@token_required
+def update_blog_source(source_id):
+    data = request.get_json()
+    if not data:
+        return jsonify({"msg": "请求体为空"}), 400
+    db.update_blog_source(
+        source_id,
+        data.get('name', ''),
+        data.get('url', ''),
+        data.get('platform', '其他'),
+        int(data.get('is_active', 1)),
+    )
+    return jsonify({"msg": "更新成功"}), 200
+
+@app.route('/api/blog-sources/<int:source_id>', methods=['DELETE'])
+@token_required
+def delete_blog_source(source_id):
+    db.delete_blog_source(source_id)
+    return jsonify({"msg": "删除成功"}), 200
+
+@app.route('/api/blog-posts', methods=['GET'])
+@token_required
+def get_blog_posts():
+    limit = int(request.args.get('limit', 50))
+    posts = db.get_latest_blog_posts(limit)
+    for p in posts:
+        for key in ('post_date', 'fetched_at'):
+            if p.get(key) and hasattr(p[key], 'strftime'):
+                p[key] = p[key].strftime('%Y-%m-%d %H:%M:%S')
+    return jsonify(posts), 200
+
+
 # ===== Web Server =====
 if __name__ == '__main__':
     logger.info("Starting Flask server...")
-    socketio.run(app,host='0.0.0.0', port=5000, debug=False,allow_unsafe_werkzeug=True)
+    # 启动博主监控后台线程
+    if db:
+        import threading
+        blog_scheduler = BlogScheduler(db, EMAIL_CONFIG)
+        blog_thread = threading.Thread(target=blog_scheduler.start, daemon=True)
+        blog_thread.start()
+        logger.info("BlogScheduler 后台线程已启动")
+    socketio.run(app, host='0.0.0.0', port=5000, debug=False, allow_unsafe_werkzeug=True)

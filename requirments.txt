@@ -41,3 +41,6 @@ openai
 
 # 环境变量管理
 python-dotenv
+
+# 博主监控（RSSHub）
+feedparser

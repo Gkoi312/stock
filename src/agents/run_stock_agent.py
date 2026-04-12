@@ -64,33 +64,49 @@ async def run_agent_logic(stock_code: str, emit_callback=None, model: str = None
         "stock_data": [],
         "history_records": [],
         "news": "",
-        "final_report": "",  # 确保包含报告输出字段
+        "final_report": "",
         "llm": llm_instance,
+        # 多轮辩论初始化
+        "debate_round": 1,
+        "max_rounds": 3,
+        "debate_history": [],
+        "debate_continue": False,
+        "debate_confidence": 0.0,
     }
-    
+
     # 运行图并获取最终状态
     final_state = inputs
     if emit_callback:
         try:
             for output in app.stream(inputs):
                 for key, value in output.items():
+                    if not isinstance(value, dict):
+                        continue
+                    # 从当前累积 state 中取轮次（judge 节点执行后已 +1，所以减 1 得当前轮）
+                    current_round = final_state.get("debate_round", 1)
+
                     if key == "news_collector":
                         emit_callback('ai_status', {'msg': '正在分析新闻热点'})
                         emit_callback('ai_chunk', {'text': '【新闻热点】\n' + str(value.get('news', '')) + '\n\n'})
                     elif key == "bull_analyst_node":
-                        emit_callback('ai_status', {'msg': '正在分析上涨动力'})
-                        emit_callback('ai_chunk', {'text': '【多头观点】\n' + str(value.get('bull_view', '')) + '\n\n'})
+                        emit_callback('ai_status', {'msg': f'第{current_round}轮：正在分析上涨动力'})
+                        emit_callback('ai_chunk', {'text': f'【第{current_round}轮 多头观点】\n' + str(value.get('bull_view', '')) + '\n\n'})
                     elif key == "bear_analyst_node":
-                        emit_callback('ai_status', {'msg': '正在分析下跌动力'})
-                        emit_callback('ai_chunk', {'text': '【空头观点】\n' + str(value.get('bear_view', '')) + '\n\n'})
+                        emit_callback('ai_status', {'msg': f'第{current_round}轮：正在分析下跌风险'})
+                        emit_callback('ai_chunk', {'text': f'【第{current_round}轮 空头观点】\n' + str(value.get('bear_view', '')) + '\n\n'})
                     elif key == "judge_analyst_node":
-                        emit_callback('ai_status', {'msg': '正在进行最终裁决'})
-                        emit_callback('ai_chunk', {'text': '【综合分析】\n' + str(value.get('judge_report', '')) + '\n\n'})
+                        will_continue = value.get("debate_continue", False)
+                        next_round = value.get("debate_round", current_round + 1)
+                        if will_continue:
+                            emit_callback('ai_status', {'msg': f'第{current_round}轮裁判：分歧较大，进入第{next_round}轮辩论'})
+                            emit_callback('ai_chunk', {'text': f'【第{current_round}轮 裁判点评】\n' + str(value.get('judge_report', '')) + '\n\n'})
+                        else:
+                            emit_callback('ai_status', {'msg': f'第{current_round}轮裁判：已给出终裁'})
+                            emit_callback('ai_chunk', {'text': f'【终裁（第{current_round}轮）】\n' + str(value.get('judge_report', '')) + '\n\n'})
                     elif key == "technical_analyst_node":
-                        emit_callback('ai_status',{'msg':'正在分析技术面分析'})
-                        emit_callback('ai_chunk',{'text':'【技术面分析】\n'+str(value.get('technical_view', '')) + '\n\n'})
-                    if isinstance(value, dict):
-                        final_state.update(value)
+                        emit_callback('ai_status', {'msg': '正在进行技术面分析'})
+                        emit_callback('ai_chunk', {'text': '【技术面分析】\n' + str(value.get('technical_view', '')) + '\n\n'})
+                    final_state.update(value)
         except Exception as e:
             emit_callback('ai_error', {'code': 500, 'msg': str(e)})
             raise e

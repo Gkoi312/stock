@@ -92,4 +92,11 @@ export const analyzeStock = async (stockCode, clientId = null, model = null) => 
   }
 };
 
+// ===== 博主管理 =====
+export const getBlogSources = () => api.get('/blog-sources')
+export const addBlogSource = (name, url, platform) => api.post('/blog-sources', { name, url, platform })
+export const updateBlogSource = (id, data) => api.put(`/blog-sources/${id}`, data)
+export const deleteBlogSource = (id) => api.delete(`/blog-sources/${id}`)
+export const getBlogPosts = (limit = 50) => api.get('/blog-posts', { params: { limit } })
+
 export default api

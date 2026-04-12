@@ -645,6 +645,76 @@ class MySQLDatabase:
             ))
 
         return self.execute_update(query, params=params_list, many=True)
+    # ==================== 博主管理 ====================
+
+    def get_all_blog_sources(self) -> List[Dict]:
+        """获取所有博主来源"""
+        return self.execute_query(
+            "SELECT id, name, url, platform, is_active, created_at FROM blog_sources ORDER BY created_at DESC"
+        )
+
+    def add_blog_source(self, name: str, url: str, platform: str) -> int:
+        """新增博主来源，返回新 id"""
+        return self.execute_insert(
+            "INSERT INTO blog_sources (name, url, platform) VALUES (%s, %s, %s)",
+            (name, url, platform)
+        )
+
+    def update_blog_source(self, source_id: int, name: str, url: str, platform: str, is_active: int) -> int:
+        """更新博主来源"""
+        return self.execute_update(
+            "UPDATE blog_sources SET name=%s, url=%s, platform=%s, is_active=%s WHERE id=%s",
+            (name, url, platform, is_active, source_id)
+        )
+
+    def delete_blog_source(self, source_id: int) -> int:
+        """删除博主来源（及其博文）"""
+        self.execute_update("DELETE FROM blog_posts WHERE source_id=%s", (source_id,))
+        return self.execute_update("DELETE FROM blog_sources WHERE id=%s", (source_id,))
+
+    def get_existing_post_ids(self, source_id: int) -> set:
+        """获取某博主已存入的所有 post_id，用于去重"""
+        rows = self.execute_query(
+            "SELECT post_id FROM blog_posts WHERE source_id=%s", (source_id,)
+        )
+        return {row['post_id'] for row in rows}
+
+    def insert_blog_post(self, source_id: int, post_id: str, content: str, post_date) -> int:
+        """插入新博文（忽略重复）"""
+        return self.execute_insert(
+            """INSERT IGNORE INTO blog_posts (source_id, post_id, content, post_date)
+               VALUES (%s, %s, %s, %s)""",
+            (source_id, post_id, content, post_date)
+        )
+
+    def update_blog_post_ai_content(self, post_db_id: int, ai_content: str):
+        """写入 AI 分析结果"""
+        self.execute_update(
+            "UPDATE blog_posts SET ai_content=%s WHERE id=%s",
+            (ai_content, post_db_id)
+        )
+
+    def get_latest_blog_posts(self, limit: int = 50) -> List[Dict]:
+        """获取最新博文（含博主名和 AI 分析），供前端展示"""
+        return self.execute_query(
+            """SELECT p.id, s.name, s.platform, p.content, p.ai_content,
+                      p.post_date, p.fetched_at
+               FROM blog_posts p
+               JOIN blog_sources s ON s.id = p.source_id
+               ORDER BY p.fetched_at DESC
+               LIMIT %s""",
+            (limit,)
+        )
+
+    def get_unanalyzed_posts(self) -> List[Dict]:
+        """获取未做 AI 分析的博文"""
+        return self.execute_query(
+            """SELECT p.id, p.source_id, p.content, s.name AS blogger_name
+               FROM blog_posts p
+               JOIN blog_sources s ON s.id = p.source_id
+               WHERE p.ai_content IS NULL OR p.ai_content = ''"""
+        )
+
     def get_all_sectors(self):
         """3. 获取全量的板块以及每个板块对应的股票代码 (通用 List[Dict] 格式)
         返回格式: [ {'sector_name': '板块A', 'stock_code': '代码1'}, {'sector_name': '板块A', 'stock_code': '代码2'}, ... ]
