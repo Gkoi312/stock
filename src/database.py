@@ -245,7 +245,7 @@ class MySQLDatabase:
                 json.dumps(data['indicators_json'], ensure_ascii=False)
             ))
 
-        return self.execute_update(query, params)
+        return self.execute_update(query, params_list, many=True)
 
     def insert_signal_history(self, data: Dict) -> int:
         """插入信号历史"""
@@ -550,13 +550,15 @@ class MySQLDatabase:
             logger.error(f"根据板块获取股票失败 [{sector_identifier}]: {e}")
             return []
         
-    def get_stocks_by_sectors_code(self,sectors:List[str])->List[Dict]:
-        query ="""
-        SELECT stock_code,stock_name FROM stock_sector_mapping
-        where sector_code in 
+    def get_stocks_by_sectors_code(self, sectors: List[str]) -> List[Dict]:
+        if not sectors:
+            return []
+        placeholders = ",".join(["%s"] * len(sectors))
+        query = f"""
+        SELECT stock_code, stock_name FROM stock_sector_mapping
+        WHERE sector_code IN ({placeholders})
         """
-
-        return []
+        return self.execute_query(query, tuple(sectors))
 
     def get_sectors_by_stock(self, stock_code: str) -> List[Dict]:
         """
@@ -665,6 +667,13 @@ class MySQLDatabase:
         return self.execute_update(
             "UPDATE blog_sources SET name=%s, url=%s, platform=%s, is_active=%s WHERE id=%s",
             (name, url, platform, is_active, source_id)
+        )
+
+    def deactivate_blog_source_on_error(self, source_id: int, error_msg: str):
+        """拉取持续失败后停用博主并记录错误原因"""
+        self.execute_update(
+            "UPDATE blog_sources SET is_active=0, last_error=%s, last_error_at=NOW() WHERE id=%s",
+            (error_msg[:500], source_id)
         )
 
     def delete_blog_source(self, source_id: int) -> int:

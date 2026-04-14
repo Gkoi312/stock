@@ -27,6 +27,34 @@ class BlogScheduler:
         now = datetime.now().time()
         return datetime.strptime("07:00", "%H:%M").time() <= now <= datetime.strptime("23:00", "%H:%M").time()
 
+    def _send_alert_email(self, blogger_name: str, url: str, error_msg: str):
+        """发送博主拉取失败告警邮件"""
+        html = f"""
+        <html><body style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:20px;">
+        <h2 style="color:#c0392b;">⚠️ 博主数据拉取失败告警</h2>
+        <hr/>
+        <p><strong>博主名称：</strong>{blogger_name}</p>
+        <p><strong>订阅 URL：</strong><a href="{url}">{url}</a></p>
+        <p><strong>错误信息：</strong><code style="color:#c0392b;">{error_msg}</code></p>
+        <p><strong>处理结果：</strong>该博主已被自动停用（is_active=0），请登录后台检查 URL 是否有效后手动重新启用。</p>
+        <p style="color:#888;font-size:12px;">告警时间：{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</p>
+        </body></html>
+        """
+        cfg = self.email_config
+        msg = MIMEMultipart("alternative")
+        msg["Subject"] = f"⚠️ 博主拉取失败：{blogger_name}"
+        msg["From"] = cfg["from_addr"]
+        msg["To"] = cfg["to_addr"]
+        msg.attach(MIMEText(html, "html", "utf-8"))
+        try:
+            with smtplib.SMTP_SSL(cfg["smtp_server"], cfg["smtp_port"]) as server:
+                server.login(cfg["from_addr"], cfg["password"])
+                to_list = [addr.strip() for addr in cfg["to_addr"].split(",")]
+                server.sendmail(cfg["from_addr"], to_list, msg.as_string())
+            logger.info(f"✅ 告警邮件已发送：{blogger_name}")
+        except Exception as e:
+            logger.error(f"❌ 告警邮件发送失败: {e}")
+
     def _send_email(self, html_body: str):
         """发送 HTML 邮件"""
         cfg = self.email_config
@@ -61,7 +89,14 @@ class BlogScheduler:
 
         all_new_posts = []
         for source in active_sources:
-            new_posts = get_new_posts(self.db, source)
+            try:
+                new_posts = get_new_posts(self.db, source)
+            except RuntimeError as e:
+                error_msg = str(e)
+                logger.error(f"❌ 博主[{source['name']}] 重试后仍失败，停用并发送告警: {error_msg}")
+                self.db.deactivate_blog_source_on_error(source["id"], error_msg)
+                self._send_alert_email(source["name"], source["url"], error_msg)
+                continue
             for post in new_posts:
                 post_db_id = self.db.insert_blog_post(
                     source_id=source["id"],

@@ -2,6 +2,7 @@
 # RSSHub HTTP 拉取 + XML 解析 + 去重逻辑
 import logging
 import re
+import time
 from datetime import datetime
 from typing import List, Dict
 
@@ -94,31 +95,37 @@ def _parse_with_feedparser(raw: str) -> List[Dict]:
     return posts
 
 
-def fetch_feed(url: str, timeout: int = 10) -> List[Dict]:
+def fetch_feed(url: str, timeout: int = 10, max_retries: int = 2) -> List[Dict]:
     """
-    拉取 RSSHub 地址，返回博文列表。
-    优先用 feedparser 解析标准格式，失败则降级到自定义文本解析。
+    拉取 RSSHub 地址，返回博文列表。重试 max_retries 次后仍失败则抛出异常。
     每条格式：{post_id, title, content, post_date}
     """
-    try:
-        resp = requests.get(url, headers=HEADERS, timeout=timeout)
-        resp.raise_for_status()
-    except Exception as e:
-        logger.error(f"❌ 拉取 RSS 失败 [{url}]: {e}")
-        return []
+    last_error = None
+    for attempt in range(1, max_retries + 2):  # 1次正常 + 2次重试
+        try:
+            resp = requests.get(url, headers=HEADERS, timeout=timeout)
+            resp.raise_for_status()
 
-    raw = resp.text
+            raw = resp.text
+            posts = _parse_with_feedparser(raw)
+            if posts:
+                logger.info(f"✅ [{url}] feedparser 解析成功，共 {len(posts)} 条")
+                return posts
 
-    # 先尝试标准 feedparser
-    posts = _parse_with_feedparser(raw)
-    if posts:
-        logger.info(f"✅ [{url}] feedparser 解析成功，共 {len(posts)} 条")
-        return posts
+            posts = _parse_rsshub_text(raw)
+            logger.info(f"✅ [{url}] 文本解析，共 {len(posts)} 条")
+            return posts
 
-    # 降级到自定义文本解析
-    posts = _parse_rsshub_text(raw)
-    logger.info(f"✅ [{url}] 文本解析，共 {len(posts)} 条")
-    return posts
+        except Exception as e:
+            last_error = e
+            if attempt <= max_retries:
+                wait = attempt * 3  # 3s、6s 递增等待
+                logger.warning(f"⚠️ 第{attempt}次拉取失败 [{url}]，{wait}s 后重试: {e}")
+                time.sleep(wait)
+            else:
+                logger.error(f"❌ 重试{max_retries}次后仍失败 [{url}]: {e}")
+
+    raise RuntimeError(f"{last_error}")
 
 
 def get_new_posts(db, source: Dict) -> List[Dict]:
