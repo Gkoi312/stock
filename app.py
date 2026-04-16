@@ -313,6 +313,16 @@ def get_total_market_analysis():
     })
 
 
+@app.route('/api/stocks/<string:stock_code>/daily-analysis', methods=['GET'])
+@token_required
+def get_stock_daily_analysis(stock_code):
+    """获取某只股票过去 N 个交易日每天最后一条分析记录"""
+    if not db:
+        return jsonify({"msg": "Database connection is not available."}), 500
+    days = request.args.get('days', 5, type=int)
+    results = db.get_stock_daily_analysis(stock_code, days)
+    return jsonify(results), 200
+
 ## 用于回调的接口
 @app.route('/api/internal/notify-analysis-complete',methods=['POST'])
 def notify_analysis_complete():

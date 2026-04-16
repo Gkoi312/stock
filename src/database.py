@@ -724,6 +724,41 @@ class MySQLDatabase:
                WHERE p.ai_content IS NULL OR p.ai_content = ''"""
         )
 
+    def get_stock_daily_analysis(self, stock_code: str, days: int = 5) -> List[Dict]:
+        """
+        取过去 days 个交易日每天最后一条分析记录。
+        往回查 14 个自然日（覆盖节假日缓冲），再 LIMIT days。
+        """
+        query = """
+            WITH daily_last AS (
+                SELECT *,
+                       DATE(timestamp)  AS trade_date,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY DATE(timestamp)
+                           ORDER BY timestamp DESC
+                       ) AS rn
+                FROM analysis_results
+                WHERE stock_code = %s
+                  AND timestamp >= DATE_SUB(CURDATE(), INTERVAL 14 DAY)
+            )
+            SELECT * FROM daily_last
+            WHERE rn = 1
+            ORDER BY trade_date DESC
+            LIMIT %s
+        """
+        try:
+            results = self.execute_query(query, (stock_code, days))
+            for row in results:
+                if row.get('timestamp'):
+                    row['timestamp'] = row['timestamp'].strftime('%Y-%m-%d %H:%M:%S')
+                if row.get('trade_date'):
+                    row['trade_date'] = str(row['trade_date'])
+                row.pop('rn', None)
+            return results
+        except Exception as e:
+            logger.error(f"获取每日分析历史失败 [{stock_code}]: {e}")
+            return []
+
     def get_all_sectors(self):
         """3. 获取全量的板块以及每个板块对应的股票代码 (通用 List[Dict] 格式)
         返回格式: [ {'sector_name': '板块A', 'stock_code': '代码1'}, {'sector_name': '板块A', 'stock_code': '代码2'}, ... ]

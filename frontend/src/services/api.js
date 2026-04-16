@@ -45,6 +45,8 @@ export const getMonitoredStocks = () => api.get('/stocks')
 export const addMonitoredStock = (stockCode, stockName) => api.post('/stocks', { stock_code: stockCode, stock_name: stockName })
 export const deleteMonitoredStock = (stockCode) => api.delete(`/stocks/${stockCode}`)
 export const getLatestAnalysis = () => api.get('/analysis/latest')
+export const getStockDailyAnalysis = (stockCode, days = 5) =>
+  api.get(`/stocks/${stockCode}/daily-analysis`, { params: { days } })
 export const getAiAnalysis = async () => {
   try {
     const response = await api.get('/analysis/ai');

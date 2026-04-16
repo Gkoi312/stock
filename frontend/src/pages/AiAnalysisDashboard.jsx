@@ -168,7 +168,7 @@ const AiAnalysisDashboard = () => {
                   value={selectedModel}
                   onChange={setSelectedModel}
                   size="large"
-                  style={{ width: 200 }}
+                  style={{ width: '100%', maxWidth: 200 }}
                   disabled={searching}
                   options={[
                     { value: 'doubao', label: '豆包 (Doubao)' },

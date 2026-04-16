@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import {
   Table, Button, Space, Form, Input, Select, Modal, Drawer,
-  Popconfirm, Switch, message, Typography, Tabs, Tag
+  Popconfirm, Switch, message, Typography, Tabs, Tag, Grid
 } from 'antd'
 import { PlusOutlined, EditOutlined, DeleteOutlined, ReadOutlined } from '@ant-design/icons'
 import {
@@ -11,6 +11,7 @@ import {
 
 const { Title } = Typography
 const { Option } = Select
+const { useBreakpoint } = Grid
 
 const PLATFORMS = ['知乎', '抖音', '小红书', '微博', '微信公众号', '其他']
 
@@ -23,6 +24,7 @@ const BlogSources = () => {
   const [modalOpen, setModalOpen] = useState(false)
   const [editingSource, setEditingSource] = useState(null)
   const [form] = Form.useForm()
+  const screens = useBreakpoint()
 
   useEffect(() => {
     fetchSources()
@@ -85,7 +87,7 @@ const BlogSources = () => {
       setModalOpen(false)
       fetchSources()
     } catch (err) {
-      if (err?.errorFields) return  // 表单校验失败，不提示
+      if (err?.errorFields) return
       message.error('操作失败')
     }
   }
@@ -129,6 +131,7 @@ const BlogSources = () => {
       dataIndex: 'url',
       key: 'url',
       ellipsis: true,
+      responsive: ['md'],
       render: (v) => <a href={v} target="_blank" rel="noreferrer">{v}</a>,
     },
     {
@@ -143,7 +146,13 @@ const BlogSources = () => {
         />
       ),
     },
-    { title: '添加时间', dataIndex: 'created_at', key: 'created_at', width: 160 },
+    {
+      title: '添加时间',
+      dataIndex: 'created_at',
+      key: 'created_at',
+      width: 160,
+      responsive: ['lg'],
+    },
     {
       title: '操作',
       key: 'action',
@@ -175,6 +184,7 @@ const BlogSources = () => {
       dataIndex: 'platform',
       key: 'platform',
       width: 90,
+      responsive: ['sm'],
       render: (v) => <Tag color="blue">{v}</Tag>,
     },
     {
@@ -189,12 +199,25 @@ const BlogSources = () => {
       dataIndex: 'ai_content',
       key: 'ai_content',
       ellipsis: true,
+      responsive: ['md'],
       render: (v) => v
         ? <span style={{ color: '#1677ff' }}>{v.slice(0, 100)}...</span>
         : <Tag color="orange">待分析</Tag>,
     },
-    { title: '博文时间', dataIndex: 'post_date', key: 'post_date', width: 160 },
-    { title: '抓取时间', dataIndex: 'fetched_at', key: 'fetched_at', width: 160 },
+    {
+      title: '博文时间',
+      dataIndex: 'post_date',
+      key: 'post_date',
+      width: 160,
+      responsive: ['lg'],
+    },
+    {
+      title: '抓取时间',
+      dataIndex: 'fetched_at',
+      key: 'fetched_at',
+      width: 160,
+      responsive: ['xl'],
+    },
   ]
 
   const tabItems = [
@@ -216,6 +239,7 @@ const BlogSources = () => {
             dataSource={sources}
             columns={sourceColumns}
             loading={loadingSources}
+            scroll={{ x: 'max-content' }}
             pagination={{ pageSize: 10 }}
           />
         </>
@@ -238,6 +262,7 @@ const BlogSources = () => {
             dataSource={posts}
             columns={postColumns}
             loading={loadingPosts}
+            scroll={{ x: 'max-content' }}
             pagination={{ pageSize: 10 }}
             onRow={(record) => ({ onClick: () => setSelectedPost(record), style: { cursor: 'pointer' } })}
           />
@@ -255,7 +280,7 @@ const BlogSources = () => {
         title={selectedPost ? `${selectedPost.name}（${selectedPost.platform}）` : ''}
         open={!!selectedPost}
         onClose={() => setSelectedPost(null)}
-        width="80vw"
+        width={screens.xs ? '100vw' : '80vw'}
         styles={{ body: { padding: '16px 24px' } }}
       >
         {selectedPost && (
@@ -263,26 +288,46 @@ const BlogSources = () => {
             <div style={{ color: '#888', fontSize: 12, marginBottom: 12 }}>
               博文时间：{selectedPost.post_date} &nbsp;|&nbsp; 抓取时间：{selectedPost.fetched_at}
             </div>
-            <div style={{ display: 'flex', gap: 16, height: 'calc(100vh - 120px)' }}>
+            <div style={{
+              display: 'flex',
+              flexDirection: screens.md ? 'row' : 'column',
+              gap: 16,
+              height: screens.md ? 'calc(100vh - 120px)' : 'auto',
+            }}>
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                 <div style={{ fontWeight: 600, marginBottom: 8, color: '#333' }}>原文内容</div>
                 <div style={{
-                  flex: 1, overflowY: 'auto', padding: 16,
-                  background: '#fafafa', borderRadius: 8, border: '1px solid #eee',
-                  whiteSpace: 'pre-wrap', lineHeight: 1.8, fontSize: 14,
+                  flex: 1,
+                  overflowY: 'auto',
+                  padding: 16,
+                  background: '#fafafa',
+                  borderRadius: 8,
+                  border: '1px solid #eee',
+                  whiteSpace: 'pre-wrap',
+                  lineHeight: 1.8,
+                  fontSize: 14,
+                  maxHeight: screens.md ? 'none' : '40vh',
                 }}>
                   {selectedPost.content || '暂无内容'}
                 </div>
               </div>
-              <div style={{ width: 1, background: '#eee', flexShrink: 0 }} />
+              {screens.md && <div style={{ width: 1, background: '#eee', flexShrink: 0 }} />}
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                 <div style={{ fontWeight: 600, marginBottom: 8, color: '#1677ff' }}>AI 操作指南</div>
                 {selectedPost.ai_content
                   ? (
                     <div style={{
-                      flex: 1, overflowY: 'auto', padding: 16,
-                      background: '#f0f8ff', borderRadius: 8, border: '1px solid #bae0ff',
-                      whiteSpace: 'pre-wrap', lineHeight: 1.8, fontSize: 14, color: '#333',
+                      flex: 1,
+                      overflowY: 'auto',
+                      padding: 16,
+                      background: '#f0f8ff',
+                      borderRadius: 8,
+                      border: '1px solid #bae0ff',
+                      whiteSpace: 'pre-wrap',
+                      lineHeight: 1.8,
+                      fontSize: 14,
+                      color: '#333',
+                      maxHeight: screens.md ? 'none' : '40vh',
                     }}>
                       {selectedPost.ai_content}
                     </div>

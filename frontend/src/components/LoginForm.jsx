@@ -33,7 +33,7 @@ const LoginForm = () => {
       minHeight: '100vh',
       background: 'linear-gradient(to right, #6a11cb 0%, #2575fc 100%)',
     }}>
-      <Card style={{ width: 400, borderRadius: 8 }}>
+      <Card style={{ width: '100%', maxWidth: 400, borderRadius: 8, margin: '0 16px' }}>
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
           <Title level={2}>A股量化分析系统</Title>
         </div>
