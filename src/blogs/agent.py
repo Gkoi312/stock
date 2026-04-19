@@ -19,10 +19,11 @@ def analyze_post(content: str, blogger_name: str, llm=None) -> str:
 {content}
 
 请基于博文内容，给出一份简洁的金融操作指南，格式如下：
-1. 核心观点（不超过 100 字）
-2. 涉及标的（股票/行业/板块，如未提及则填"无"）
-3. 操作建议（买入/卖出/观望，以及具体理由，不超过 150 字）
-4. 风险提示（不超过 50 字）
+1. 核心观点（不超过 200 字）
+2. 支持观点的论据
+3. 涉及标的（股票/行业/板块，如未提及则填"无"）
+4. 具体操作建议（买入/卖出/观望，以及具体板块，不超过 150 字）
+5. 风险提示（不超过 50 字）
 
 请用中文回答，语言简洁专业，不要包含任何 Markdown 标记。
 """
@@ -70,7 +71,12 @@ def build_email_html(analyzed_posts: List[Dict]) -> str:
             original = post.get("content", "")[:200].replace("\n", " ")
             post_date = post.get("post_date")
             if post_date:
-                date_str = post_date.strftime("%Y-%m-%d %H:%M") if hasattr(post_date, "strftime") else str(post_date)
+                from datetime import timedelta
+                if hasattr(post_date, "strftime"):
+                    post_date_bj = post_date + timedelta(hours=8)
+                    date_str = post_date_bj.strftime("%Y-%m-%d %H:%M")
+                else:
+                    date_str = str(post_date)
             else:
                 date_str = "未知"
             html_parts.append(f"""
