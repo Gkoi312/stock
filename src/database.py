@@ -37,7 +37,7 @@ class MySQLDatabase:
                 pool_name="quant_pool",
                 pool_size=self.config.get('pool_size', 10),
                 pool_reset_session=True,
-                host=self.config.get('host', 'rm-0jl98hdmzgqk7k75u.mysql.rds.aliyuncs.com'),
+                host=self.config.get('host', 'rm-0jl98hdmzgqk7k75uno.mysql.rds.aliyuncs.com'),
                 user=self.config.get('user', 'goofing'),
                 password=self.config.get('password', 'gfadm123!'),
                 database=self.config.get('database', 'lianghua'),
