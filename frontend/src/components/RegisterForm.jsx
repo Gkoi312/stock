@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Form, Input, Button, Card, Typography, message } from 'antd'
-import { UserOutlined, LockOutlined } from '@ant-design/icons'
+import { UserOutlined, LockOutlined, SafetyOutlined } from '@ant-design/icons'
 import { registerUser } from '../services/api'
 import { useNavigate } from 'react-router-dom'
 
@@ -13,7 +13,7 @@ const RegisterForm = () => {
   const onFinish = async (values) => {
     setLoading(true)
     try {
-      await registerUser(values.username, values.password)
+      await registerUser(values.username, values.password, values.register_code)
       message.success('注册成功，请登录！')
       navigate('/login')
     } catch (error) {
@@ -94,6 +94,13 @@ const RegisterForm = () => {
               prefix={<LockOutlined />}
               placeholder="确认密码"
             />
+          </Form.Item>
+
+          <Form.Item
+            name="register_code"
+            rules={[{ required: true, message: '请输入注册码！' }]}
+          >
+            <Input prefix={<SafetyOutlined />} placeholder="注册码" />
           </Form.Item>
 
           <Form.Item>

@@ -1,7 +1,10 @@
 # src/blogs/fetcher.py
 # RSSHub HTTP 拉取 + XML 解析 + 去重逻辑
+import json
 import logging
+import os
 import re
+import subprocess
 import time
 from datetime import datetime
 from typing import List, Dict
@@ -128,12 +131,69 @@ def fetch_feed(url: str, timeout: int = 10, max_retries: int = 2) -> List[Dict]:
     raise RuntimeError(f"{last_error}")
 
 
+DOUYIN_DOWNLOADER_DIR = os.path.expanduser("~/workspace/douyin-downloader")
+
+
+def fetch_douyin(source: Dict) -> List[Dict]:
+    """
+    调用本地 douyin-downloader 拉取抖音博主最新视频。
+    命令：python3 run.py --url <url> -c config.yml --up <name>
+    stdout 返回 JSON 数组：[{video_id, content, create_time}, ...]
+    """
+    url  = source["url"]
+    name = source["name"]
+
+    logger.info(f"▶️ 抖音博主[{name}] 开始拉取...")
+    try:
+        result = subprocess.run(
+            ["python3", "run.py", "--url", url, "-c", "config.yml", "--up", name],
+            capture_output=True,
+            text=True,
+            timeout=180,
+            cwd=DOUYIN_DOWNLOADER_DIR,
+        )
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"抖音下载超时（180s）[{name}]")
+    except FileNotFoundError:
+        raise RuntimeError(f"douyin-downloader 未找到，请检查路径: {DOUYIN_DOWNLOADER_DIR}")
+
+    if result.returncode != 0:
+        raise RuntimeError(f"douyin-downloader 异常[{name}]: {result.stderr.strip()}")
+
+    raw: List[Dict] = json.loads(result.stdout)
+
+    posts = []
+    for item in raw:
+        video_id = str(item.get("video_id", "")).strip()
+        content  = (item.get("content") or "").strip()
+        ct       = item.get("create_time", "")
+        if not video_id or not content:
+            continue
+        try:
+            post_date = datetime.fromisoformat(ct)
+        except Exception:
+            post_date = datetime.now()
+        posts.append({
+            "post_id":   video_id,
+            "title":     "",
+            "content":   content,
+            "post_date": post_date,
+        })
+
+    logger.info(f"✅ 抖音博主[{name}] 拉取到 {len(posts)} 条新内容")
+    return posts
+
+
 def get_new_posts(db, source: Dict) -> List[Dict]:
     """
     对比数据库已有 post_id，只返回新博文。
     source 格式: {id, name, url, platform}
     """
-    all_posts = fetch_feed(source["url"])
+    if source.get("platform") == "抖音":
+        all_posts = fetch_douyin(source)
+    else:
+        all_posts = fetch_feed(source["url"])
+
     if not all_posts:
         return []
 

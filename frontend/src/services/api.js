@@ -38,7 +38,7 @@ api.interceptors.response.use(
   }
 )
 
-export const registerUser = (username, password) => api.post('/register', { username, password })
+export const registerUser = (username, password, register_code) => api.post('/register', { username, password, register_code })
 export const loginUser = (username, password) => api.post('/login', { username, password })
 
 export const getMonitoredStocks = () => api.get('/stocks')

@@ -20,6 +20,7 @@ from src.scheduler import QuantScheduler
 from config.mysql_config import MYSQL_CONFIG
 from config.email_config import EMAIL_CONFIG
 from config.scheduler_config import SCHEDULER_CONFIG
+from config.register_config import REGISTER_CODE
 from src.scheduler import QuantScheduler
 from src.agents.run_stock_agent import run_agent_logic
 from src.blogs.scheduler import BlogScheduler
@@ -118,12 +119,15 @@ def register():
     data = request.get_json()
     if not data or not data.get('username') or not data.get('password'):
         return jsonify({"msg": "Missing username or password"}), 400
-    
+
+    if data.get('register_code') != REGISTER_CODE:
+        return jsonify({"msg": "注册码不正确"}), 403
+
     username = data['username']
     password = data['password']
-    
+
     success, message = create_user(username, password)
-    
+
     if success:
         return jsonify({"msg": message}), 201
     else:
