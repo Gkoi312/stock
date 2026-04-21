@@ -237,6 +237,7 @@ def _fetch_sector_and_analyse(stock_code: str, stock_name: str):
 
     # 2. 触发量化分析
     try:
+        quant_scheduler = QuantScheduler(SCHEDULER_CONFIG)
         if quant_scheduler:
             quant_scheduler.run_single_stock(stock_code)
             logger.info(f"量化分析已触发: {stock_code}")

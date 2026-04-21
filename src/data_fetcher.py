@@ -282,23 +282,16 @@ def get_stock_sector_2(stock_code: str, session: requests.Session = None) -> Opt
             logger.warning(f"股票 {stock_code} 数据中没有行业信息")
             return None
 
-        # ---------------------------------------------------------
-        # 下面这部分逻辑不变：拿到了行业名，去查板块代码
-        # 注意：这里我们还需要用 akshare 查一下代码表，这个通常不会被封
-        # ---------------------------------------------------------
-        import akshare as ak
-        all_industries = ak.stock_board_industry_name_em()
-        target_sector_row = all_industries[all_industries['板块名称'] == industry_name]
-        
-        if target_sector_row.empty:
-            logger.warning(f"找到行业 '{industry_name}'，但无法匹配到板块代码")
-            return None
-            
-        sector_code = target_sector_row['板块代码'].values[0]
-        
-        # print(f"成功获取: {stock_code} -> {industry_name} ({sector_code})")
-        
-        return dict(sector_name=industry_name, sector_code=sector_code,stock_name=stock_name)
+        import json as _json, os as _os
+        _codes_path = _os.path.join(_os.path.dirname(__file__), "data", "industry_codes.json")
+        with open(_codes_path, encoding="utf-8") as _f:
+            _industry_map = _json.load(_f)
+
+        sector_code = _industry_map.get(industry_name)
+        if not sector_code:
+            logger.warning(f"找到行业 '{industry_name}'，但本地代码表中无匹配")
+
+        return dict(sector_name=industry_name, sector_code=sector_code, stock_name=stock_name)
 
     except Exception as e:
         logger.exception(f"获取股票 {stock_code} 板块失败") # 使用 exception 打印详细信息
