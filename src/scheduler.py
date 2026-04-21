@@ -206,6 +206,27 @@ class QuantScheduler:
         elif volatility > 0.03: return '中'
         else: return '低'
 
+    def run_single_stock(self, stock_code: str):
+        """对单只新增股票立即执行一次分析并保存结果。"""
+        logger.info(f"[单股分析] 开始: {stock_code}")
+        lg = bs.login()
+        self._baostock_active = (lg.error_code == '0')
+        try:
+            code, result = self.analyze_single_stock(stock_code, thread_id=0)
+            if result.get("success"):
+                historical = self.get_historical_data(stock_code, 30, 0)
+                if not historical.empty:
+                    self.tech_calculator.calculate_all(historical)
+                logger.info(f"[单股分析] 完成: {stock_code}")
+            else:
+                logger.warning(f"[单股分析] 失败: {stock_code} -> {result.get('error')}")
+        except Exception as e:
+            logger.error(f"[单股分析] 异常: {stock_code} -> {e}")
+        finally:
+            if self._baostock_active:
+                bs.logout()
+                self._baostock_active = False
+
     def run_analysis_task(self):
         """执行分析任务"""
         self._load_stock_pool()

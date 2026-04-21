@@ -1,3 +1,16 @@
+import ssl as _ssl
+import urllib3 as _urllib3
+from urllib3.util import ssl_ as _urllib3_ssl
+
+# OpenSSL 3.6+ strict TLS EOF fix: patch urllib3's context factory (used by requests/akshare)
+_orig_urllib3_ctx = _urllib3_ssl.create_urllib3_context
+def _patched_urllib3_ctx(*args, **kwargs):
+    ctx = _orig_urllib3_ctx(*args, **kwargs)
+    ctx.options |= getattr(_ssl, 'OP_IGNORE_UNEXPECTED_EOF', 0x80)
+    return ctx
+_urllib3_ssl.create_urllib3_context = _patched_urllib3_ctx
+_urllib3.disable_warnings(_urllib3.exceptions.InsecureRequestWarning)
+
 import os
 import datetime
 import jwt
@@ -175,24 +188,85 @@ def get_all_monitored_stocks_from_db():
         logger.error(f"Failed to get stock list: {e}")
         return []
 
+def _make_permissive_session():
+    """创建跳过 OpenSSL 3.6 TLS 限制的 requests Session。"""
+    import ssl
+    import requests as _requests
+    from requests.adapters import HTTPAdapter
+    from urllib3.util.ssl_ import create_urllib3_context
+
+    class _PermissiveSSLAdapter(HTTPAdapter):
+        def init_poolmanager(self, *args, **kwargs):
+            ctx = create_urllib3_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            # OP_IGNORE_UNEXPECTED_EOF = 0x80, fixes OpenSSL 3.6 strict TLS EOF rejection
+            ctx.options |= getattr(ssl, 'OP_IGNORE_UNEXPECTED_EOF', 0x80)
+            kwargs['ssl_context'] = ctx
+            super().init_poolmanager(*args, **kwargs)
+
+    session = _requests.Session()
+    session.mount("https://", _PermissiveSSLAdapter())
+    session.headers.update({"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"})
+    return session
+
+
+def _fetch_sector_and_analyse(stock_code: str, stock_name: str):
+    """后台线程：获取板块信息写库，再触发量化分析。"""
+    from src.data_fetcher import get_stock_sector_2
+
+    # 1. 获取板块信息
+    try:
+        session = _make_permissive_session()
+        sector = get_stock_sector_2(stock_code, session)
+        if sector:
+            db.insert_stock_sector_mappings_batch([{
+                "stock_code": stock_code,
+                "stock_name": sector.get("stock_name", stock_name),
+                "sector_code": sector["sector_code"],
+                "sector_name": sector["sector_name"],
+                "is_core_member": False,
+            }])
+            logger.info(f"板块写入成功: {stock_code} -> {sector['sector_name']}")
+        else:
+            logger.warning(f"未获取到板块信息: {stock_code}")
+    except Exception as e:
+        logger.error(f"板块获取失败 [{stock_code}]: {e}")
+
+    # 2. 触发量化分析
+    try:
+        if quant_scheduler:
+            quant_scheduler.run_single_stock(stock_code)
+            logger.info(f"量化分析已触发: {stock_code}")
+    except Exception as e:
+        logger.error(f"量化分析触发失败 [{stock_code}]: {e}")
+
+
 def add_stock_to_db(stock_code, stock_name):
     """Add or update a stock in the database"""
     if not db:
         return False, "Database not connected."
     try:
         query = """
-            INSERT INTO monitored_stocks (stock_code, stock_name, status) 
-            VALUES (%s, %s, 'active') 
+            INSERT INTO monitored_stocks (stock_code, stock_name, status)
+            VALUES (%s, %s, 'active')
             ON DUPLICATE KEY UPDATE stock_name = VALUES(stock_name), status = 'active'
         """
         db.execute_update(query, (stock_code, stock_name))
-        #query_stock_insert = """"" 
         sql = """
-            INSERT INTO analysis_results (stock_code, stock_name, timestamp) 
+            INSERT INTO analysis_results (stock_code, stock_name, timestamp)
             VALUES (%s, %s, NOW())
         """
-        db.execute_update(sql,(stock_code,stock_name))
-        
+        db.execute_update(sql, (stock_code, stock_name))
+
+        # 后台异步：获取板块 + 触发量化分析
+        import threading
+        threading.Thread(
+            target=_fetch_sector_and_analyse,
+            args=(stock_code, stock_name),
+            daemon=True,
+        ).start()
+
         return True, "Stock added/updated successfully."
     except Exception as e:
         logger.error(f"Failed to add stock: {e}")

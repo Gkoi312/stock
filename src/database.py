@@ -532,6 +532,41 @@ class MySQLDatabase:
             logger.error(f"批量获取含板块的股票分析结果失败: {e}")
             return []
     
+    def get_latest_analysis_by_sector_name(self, sector_name: str, limit: int = 10) -> List[Dict]:
+        """查询指定板块下各股票的最新一条分析结论（模糊匹配板块名称）。"""
+        query = """
+            SELECT ar.stock_code, ar.signall, ar.tech_score, ar.timestamp
+            FROM analysis_results ar
+            JOIN stock_sector_mapping ssm
+                ON ar.stock_code COLLATE utf8mb4_unicode_ci = ssm.stock_code COLLATE utf8mb4_unicode_ci
+            JOIN (
+                SELECT stock_code, MAX(timestamp) AS max_ts
+                FROM analysis_results GROUP BY stock_code
+            ) latest ON ar.stock_code = latest.stock_code AND ar.timestamp = latest.max_ts
+            WHERE ssm.sector_name LIKE %s
+            ORDER BY ar.timestamp DESC
+            LIMIT %s
+        """
+        try:
+            results = self.execute_query(query, (f"%{sector_name}%", limit))
+            for row in results:
+                if row.get("timestamp"):
+                    row["timestamp"] = row["timestamp"].strftime("%Y-%m-%d %H:%M:%S")
+            return results
+        except Exception as e:
+            logger.error(f"按板块查询分析结果失败 [{sector_name}]: {e}")
+            return []
+
+    def get_all_sector_names(self) -> List[str]:
+        """获取数据库中所有不重复的板块名称，按名称排序。"""
+        query = "SELECT DISTINCT sector_name FROM stock_sector_mapping ORDER BY sector_name"
+        try:
+            results = self.execute_query(query)
+            return [r["sector_name"] for r in results]
+        except Exception as e:
+            logger.error(f"获取板块名称列表失败: {e}")
+            return []
+
     def get_stocks_by_sector(self, sector_identifier: str, by_name: bool = False) -> List[Dict]:
         """
         1. 根据板块获取板块下的所有股票
@@ -710,6 +745,18 @@ class MySQLDatabase:
                       p.post_date, p.fetched_at
                FROM blog_posts p
                JOIN blog_sources s ON s.id = p.source_id
+               ORDER BY p.fetched_at DESC
+               LIMIT %s""",
+            (limit,)
+        )
+
+    def get_analyzed_blog_posts_for_insight(self, limit: int = 5) -> List[Dict]:
+        """获取最近已有 AI 分析结果的博文，供 news_collector 与新闻/资金交叉印证"""
+        return self.execute_query(
+            """SELECT s.name AS blogger, p.ai_content, p.post_date, p.fetched_at
+               FROM blog_posts p
+               JOIN blog_sources s ON s.id = p.source_id
+               WHERE p.ai_content IS NOT NULL AND p.ai_content != ''
                ORDER BY p.fetched_at DESC
                LIMIT %s""",
             (limit,)

@@ -10,7 +10,8 @@ from email.mime.text import MIMEText
 import schedule
 
 from src.blogs.fetcher import get_new_posts
-from src.blogs.agent import analyze_batch, build_email_html
+from src.blogs.agent import build_email_html
+from src.blogs.react_agent import BlogReActAgent
 from src.database import MySQLDatabase
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,7 @@ class BlogScheduler:
         self.db = db
         self.email_config = email_config
         self.is_running = False
+        self._agent = BlogReActAgent(db)
 
     def _in_active_hours(self) -> bool:
         """判断当前是否在 07:00~23:00 活跃时间段内"""
@@ -117,8 +119,8 @@ class BlogScheduler:
             logger.info("本次无新内容，不发邮件")
             return
 
-        logger.info(f"📊 共 {len(all_new_posts)} 篇新博文，开始 AI 分析...")
-        analyzed = analyze_batch(all_new_posts)
+        logger.info(f"📊 共 {len(all_new_posts)} 篇新博文，开始 ReAct Agent 分析...")
+        analyzed = self._agent.analyze_batch(all_new_posts)
 
         for post in analyzed:
             if post.get("ai_content"):

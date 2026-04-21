@@ -224,39 +224,46 @@ def get_sector_detail(sector_code: str) -> Optional[Dict]:
         return None
     
 
-def get_stock_sector_2(stock_code: str, session: requests.Session) -> Optional[Dict[str, str]]:
+def get_stock_sector_2(stock_code: str, session: requests.Session = None) -> Optional[Dict[str, str]]:
     """
-    [增强版] 手动伪装成浏览器获取股票板块信息 (解决 RemoteDisconnected 问题)
+    获取股票板块信息。session 参数保留以兼容旧调用，不再使用。
+    使用 push2delay 子域名 + verify=False 绕过 OpenSSL 3.6 TLS EOF 问题。
     """
+    import urllib3 as _urllib3
+    _urllib3.disable_warnings(_urllib3.exceptions.InsecureRequestWarning)
+
     try:
-        # 1. 构造请求头 (伪装成 Chrome 浏览器)
         headers = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
             "Referer": "https://quote.eastmoney.com/",
             "Accept": "*/*"
         }
 
-        # 2. 判断市场代码 (东方财富规则: 6开头是沪市用1, 其他深市京市用0)
-        # 简单判断: 6开头前缀为1，否则为0
         secid_prefix = "1" if stock_code.startswith("6") else "0"
         secid = f"{secid_prefix}.{stock_code}"
 
-        # 3. 构造 URL (和你浏览器里的一样)
-        # f57=代码, f58=名称, f173=上市时间, f127=行业
-        url = "https://push2.eastmoney.com/api/qt/stock/get"
-        
-
+        # push2delay 是东方财富延迟行情节点，和浏览器访问同组服务器，不受 OpenSSL 3.6 EOF 影响
+        url = "https://push2delay.eastmoney.com/api/qt/stock/get"
         params = {
             "secid": secid,
-            "fields": "f57,f58,f127",  # f127 就是行业板块名称
+            "fields": "f57,f58,f127",
             "invt": "2",
             "fltt": "2"
         }
 
-        # 4. 发送请求 (设置超时时间)
-        response = session.get(url, params=params, timeout=15)
+        last_err = None
+        response = None
+        for attempt in range(3):
+            try:
+                response = requests.get(url, params=params, headers=headers, timeout=15, verify=False)
+                break
+            except Exception as e:
+                last_err = e
+                if attempt < 2:
+                    import time; time.sleep(1)
+        if response is None:
+            raise last_err
         
-        # 检查响应状态
         if response.status_code != 200:
             logger.warning(f"请求失败，状态码: {response.status_code}")
             return None
