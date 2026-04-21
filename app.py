@@ -57,6 +57,8 @@ try:
     db_config = MYSQL_CONFIG
     db = MySQLDatabase(db_config)
     logger.info("Database connection pool initialized successfully.")
+    quant_scheduler = QuantScheduler(SCHEDULER_CONFIG)
+    logger.info("QuantScheduler initialized successfully.")
 except Exception as e:
     logger.error(f"Database connection failed: {e}", exc_info=True)
 
