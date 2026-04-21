@@ -1,10 +1,7 @@
 # src/blogs/fetcher.py
 # RSSHub HTTP 拉取 + XML 解析 + 去重逻辑
-import json
 import logging
-import os
 import re
-import subprocess
 import time
 from datetime import datetime
 from typing import List, Dict
@@ -131,42 +128,40 @@ def fetch_feed(url: str, timeout: int = 10, max_retries: int = 2) -> List[Dict]:
     raise RuntimeError(f"{last_error}")
 
 
-DOUYIN_DOWNLOADER_DIR = os.path.expanduser("~/workspace/douyin-downloader")
+DOUYIN_API_URL = "http://8.130.20.115:8788/douyin"
 
 
 def fetch_douyin(source: Dict) -> List[Dict]:
     """
-    调用本地 douyin-downloader 拉取抖音博主最新视频。
-    命令：python3 run.py --url <url> -c config.yml --up <name>
-    stdout 返回 JSON 数组：[{video_id, content, create_time}, ...]
+    调用本地 douyin-downloader HTTP 服务（server.py）拉取抖音博主最新视频。
+    服务地址：http://localhost:8788/douyin
+    返回：[{video_id, content, create_time}, ...]
     """
     url  = source["url"]
     name = source["name"]
 
     logger.info(f"▶️ 抖音博主[{name}] 开始拉取...")
     try:
-        result = subprocess.run(
-            ["python3", "run.py", "--url", url, "-c", "config.yml", "--up", name],
-            capture_output=True,
-            text=True,
-            timeout=180,
-            cwd=DOUYIN_DOWNLOADER_DIR,
+        resp = requests.post(
+            DOUYIN_API_URL,
+            json={"url": url, "name": name},
+            timeout=300,
         )
-    except subprocess.TimeoutExpired:
-        raise RuntimeError(f"抖音下载超时（180s）[{name}]")
-    except FileNotFoundError:
-        raise RuntimeError(f"douyin-downloader 未找到，请检查路径: {DOUYIN_DOWNLOADER_DIR}")
+        resp.raise_for_status()
+    except requests.exceptions.ConnectionError:
+        raise RuntimeError(f"douyin-downloader 服务未启动，请先运行 server.py（{DOUYIN_API_URL}）")
+    except requests.exceptions.Timeout:
+        raise RuntimeError(f"抖音拉取超时（300s）[{name}]")
+    except requests.exceptions.HTTPError as e:
+        raise RuntimeError(f"douyin-downloader 服务异常[{name}]: {e}")
 
-    if result.returncode != 0:
-        raise RuntimeError(f"douyin-downloader 异常[{name}]: {result.stderr.strip()}")
-
-    raw: List[Dict] = json.loads(result.stdout)
+    raw: List[Dict] = resp.json()
 
     posts = []
     for item in raw:
         video_id = str(item.get("video_id", "")).strip()
         content  = (item.get("content") or "").strip()
-        ct       = item.get("create_time", "")
+        ct       = str(item.get("create_time", ""))
         if not video_id or not content:
             continue
         try:
@@ -180,7 +175,7 @@ def fetch_douyin(source: Dict) -> List[Dict]:
             "post_date": post_date,
         })
 
-    logger.info(f"✅ 抖音博主[{name}] 拉取到 {len(posts)} 条新内容")
+    logger.info(f"✅ 抖音博主[{name}] 拉取到 {len(posts)} 条内容")
     return posts
 
 
