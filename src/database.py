@@ -383,6 +383,17 @@ class MySQLDatabase:
         except Exception as e:
             logger.error(f"从数据库获取监控股票列表失败: {e}")
             return []
+    def get_stocks_moitored_status_by_stock_code(self, stock_code: str) -> List[Dict]:
+        """获取所有监控股票的状态，返回格式 [{'stock_code': '600519', 'status': 'active'}, ...]"""
+        query = "SELECT stock_code, status FROM monitored_stocks WHERE stock_code = %s "
+        try:
+            results = self.execute_query(query, (stock_code,))
+            return results if results else []
+        except Exception as e:
+            logger.error(f"从数据库获取监控股票状态失败: {e}")
+            return []
+
+
     def get_monitored_stocks_name(self) -> List[str]:
         """从数据库获取所有监控中的股票代码"""
         query = "SELECT stock_code ,stock_name FROM monitored_stocks WHERE status = 'active'"

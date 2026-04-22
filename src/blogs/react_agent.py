@@ -114,6 +114,34 @@ def _build_tools(db: MySQLDatabase, quant_scheduler=None) -> list:
             for r in results
         ]
         return f"板块 [{sector_name}] 个股分析:\n" + "\n".join(lines)
+    
+    @register 
+    def get_stock_status(stock_code: str) -> str:
+        """查询数据库是否有某个股票的分析结果。
+        适用场景：如果需要详细分析某只股票或者查询数据库中指定股票的量化分析结果，先调用此函数确认是否数据库中包含该股票。
+        sock_code: A股股票代码，如 '600036'、'000001'、'300750'
+        
+        """
+        try: # 1. 调用数据库查询方法
+        # 根据你提供的函数，这里返回的是一个列表，如 [{'stock_code': '600519', 'status': 'active'}, ...]
+            results = db.get_stocks_moitored_status_by_stock_code(stock_code)
+        
+        # 2. 判断是否有结果
+            if not results:
+                return f"{stock_code} 不在监控列表中，请跳过分析或尝试其他股票"
+        
+        # 3. 获取第一条结果的状态 (假设股票代码唯一)
+            status = results[0].get('status')
+        
+        # 4. 根据状态返回对应信息
+            if status == 'active':
+                return f"{stock_code} 是活跃中的股票，可以进行分析"
+            else:
+            # 如果状态不是 active (例如 'inactive', 'deleted' 等)
+                return f"{stock_code} 状态为 {status}，不在监控中，请跳过分析或尝试其他股票"
+
+        except Exception as e:
+            return f"数据库查询失败: {e}"
 
     @register
     def get_stock_technical_history(stock_code: str, days: int = 10) -> str:
@@ -127,7 +155,8 @@ def _build_tools(db: MySQLDatabase, quant_scheduler=None) -> list:
             return f"数据库中暂无 {stock_code} 的技术指标数据"
 
         stock_data = db.get_recent_analysis(stock_code, limit=1)
-
+        if not stock_data:
+            return f"数据库中暂无 {stock_code} 的分析记录，无法提供当前价格和信号"
         prompt = f"""
 你是一名资深 A 股技术分析师，擅长从 K 线形态、量价关系和技术指标中判断趋势与拐点。
 
