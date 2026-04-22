@@ -187,8 +187,8 @@ def _build_tools(db: MySQLDatabase, quant_scheduler=None) -> list:
             logger.error(f"技术面子分析失败 {stock_code}: {e}")
             return f"技术面分析暂时不可用: {e}"
 
-    if quant_scheduler:
-        @register
+   # if quant_scheduler:
+       # @register
         def run_quant_analysis(stock_code: str) -> str:
             """对数据库中尚无记录的股票立即执行一次量化计算，并将结果写入数据库。
             适用场景：博主提到某只股票，但 get_stock_db_analysis 返回无记录时调用。
