@@ -395,7 +395,7 @@ class MySQLDatabase:
             logger.error(f"从数据库获取监控股票列表失败: {e}")
             return []
     def get_latest_analysis_results(self) -> List[Dict]:
-        """获取每只股票的最新分析结果"""
+        """获取每只股票的最新分析结果（含所属板块名称）"""
         query = """
             WITH ranked_results AS (
                 SELECT
@@ -411,6 +411,21 @@ class MySQLDatabase:
             for row in results:
                 row['timestamp'] = row['timestamp'].strftime('%Y-%m-%d %H:%M:%S') if row.get('timestamp') else None
                 row.pop('rn', None)
+
+            if results:
+                codes = [r['stock_code'] for r in results]
+                placeholders = ','.join(['%s'] * len(codes))
+                sector_query = f"""
+                    SELECT stock_code, GROUP_CONCAT(sector_name SEPARATOR ',') AS sector_names
+                    FROM stock_sector_mapping
+                    WHERE stock_code IN ({placeholders})
+                    GROUP BY stock_code
+                """
+                sector_rows = self.execute_query(sector_query, tuple(codes))
+                sector_map = {r['stock_code']: r['sector_names'] for r in sector_rows}
+                for row in results:
+                    row['sector_names'] = sector_map.get(row['stock_code'], '')
+
             return results
         except Exception as e:
             logger.error(f"获取最新分析结果失败: {e}")
@@ -535,7 +550,9 @@ class MySQLDatabase:
     def get_latest_analysis_by_sector_name(self, sector_name: str, limit: int = 10) -> List[Dict]:
         """查询指定板块下各股票的最新一条分析结论（模糊匹配板块名称）。"""
         query = """
-            SELECT ar.stock_code, ar.signall, ar.tech_score, ar.timestamp
+            SELECT ar.stock_code, ar.stock_name, ar.price, ar.change_pct,
+                   ar.signall, ar.tech_score, ar.position, ar.risk_level,
+                   ar.indicators_json, ar.timestamp
             FROM analysis_results ar
             JOIN stock_sector_mapping ssm
                 ON ar.stock_code COLLATE utf8mb4_unicode_ci = ssm.stock_code COLLATE utf8mb4_unicode_ci
@@ -682,6 +699,27 @@ class MySQLDatabase:
             ))
 
         return self.execute_update(query, params=params_list, many=True)
+
+    def update_stock_sector(self, stock_code: str, stock_name: str, sector_name: str, sector_code: str = '') -> bool:
+        """更新某股票的板块名称，无记录时插入新行。"""
+        try:
+            rows = self.execute_update(
+                "UPDATE stock_sector_mapping SET sector_name = %s, sector_code = %s WHERE stock_code = %s",
+                (sector_name, sector_code, stock_code)
+            )
+            if rows == 0:
+                self.insert_stock_sector_mappings_batch([{
+                    "stock_code": stock_code,
+                    "stock_name": stock_name,
+                    "sector_name": sector_name,
+                    "sector_code": sector_code,
+                    "is_core_member": False,
+                }])
+            return True
+        except Exception as e:
+            logger.error(f"更新板块映射失败 [{stock_code}]: {e}")
+            return False
+
     # ==================== 博主管理 ====================
 
     def get_all_blog_sources(self) -> List[Dict]:

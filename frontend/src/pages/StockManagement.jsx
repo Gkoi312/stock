@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react'
-import { Table, Button, Space, Form, Input, Popconfirm, message, Typography, Card, Grid } from 'antd'
-import { PlusOutlined, DeleteOutlined, ExclamationCircleOutlined } from '@ant-design/icons'
-import { getMonitoredStocks, addMonitoredStock, deleteMonitoredStock } from '../services/api'
+import React, { useState, useEffect, useMemo } from 'react'
+import { Table, Button, Space, Form, Input, Popconfirm, message, Typography, Card, Grid, Tag, Modal } from 'antd'
+import { PlusOutlined, DeleteOutlined, ExclamationCircleOutlined, EditOutlined, SearchOutlined } from '@ant-design/icons'
+import { getMonitoredStocks, addMonitoredStock, deleteMonitoredStock, updateStockSector } from '../services/api'
 
 const { Title } = Typography
 const { useBreakpoint } = Grid
@@ -9,8 +9,22 @@ const { useBreakpoint } = Grid
 const StockManagement = () => {
   const [stocks, setStocks] = useState([])
   const [loading, setLoading] = useState(false)
+  const [searchText, setSearchText] = useState('')
+
+  const filteredStocks = useMemo(() => {
+    const v = searchText.trim()
+    if (!v) return stocks
+    return stocks.filter(s =>
+      (s.stock_code || '').includes(v) || (s.stock_name || '').includes(v)
+    )
+  }, [stocks, searchText])
   const [form] = Form.useForm()
   const screens = useBreakpoint()
+
+  // 编辑板块弹窗状态
+  const [sectorModal, setSectorModal] = useState({ open: false, record: null })
+  const [sectorInput, setSectorInput] = useState('')
+  const [sectorLoading, setSectorLoading] = useState(false)
 
   useEffect(() => {
     fetchStocks()
@@ -23,7 +37,6 @@ const StockManagement = () => {
       setStocks(response.data)
     } catch (error) {
       message.error('获取股票列表失败')
-      console.error('Error fetching stocks:', error)
     } finally {
       setLoading(false)
     }
@@ -38,7 +51,6 @@ const StockManagement = () => {
       fetchStocks()
     } catch (error) {
       message.error(error.response?.data?.msg || '添加股票失败')
-      console.error('Error adding stock:', error)
     } finally {
       setLoading(false)
     }
@@ -52,9 +64,28 @@ const StockManagement = () => {
       fetchStocks()
     } catch (error) {
       message.error(error.response?.data?.msg || '移除股票失败')
-      console.error('Error deleting stock:', error)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const openSectorModal = (record) => {
+    setSectorModal({ open: true, record })
+    setSectorInput(record.sector_names || '')
+  }
+
+  const onSectorSave = async () => {
+    if (!sectorModal.record) return
+    setSectorLoading(true)
+    try {
+      await updateStockSector(sectorModal.record.stock_code, sectorInput.trim())
+      message.success('板块更新成功')
+      setSectorModal({ open: false, record: null })
+      fetchStocks()
+    } catch (error) {
+      message.error(error.response?.data?.msg || '板块更新失败')
+    } finally {
+      setSectorLoading(false)
     }
   }
 
@@ -70,6 +101,25 @@ const StockManagement = () => {
       dataIndex: 'stock_name',
       key: 'stock_name',
       sorter: (a, b) => a.stock_name.localeCompare(b.stock_name),
+    },
+    {
+      title: '所属板块',
+      dataIndex: 'sector_names',
+      key: 'sector_names',
+      render: (names, record) => (
+        <Space size={4} wrap>
+          {names
+            ? names.split(',').map(n => <Tag key={n} color="geekblue">{n}</Tag>)
+            : <span style={{ color: '#bbb' }}>未设置</span>}
+          <Button
+            type="link"
+            size="small"
+            icon={<EditOutlined />}
+            onClick={() => openSectorModal(record)}
+            style={{ padding: 0 }}
+          />
+        </Space>
+      ),
     },
     {
       title: '状态',
@@ -147,9 +197,20 @@ const StockManagement = () => {
         </Form>
       </Card>
 
+      <div style={{ marginBottom: 12 }}>
+        <Input.Search
+          placeholder="按股票代码或名称搜索"
+          allowClear
+          value={searchText}
+          onChange={e => setSearchText(e.target.value)}
+          onSearch={v => setSearchText(v)}
+          style={{ width: screens.xs ? '100%' : 280 }}
+        />
+      </div>
+
       <Table
         columns={columns}
-        dataSource={stocks}
+        dataSource={filteredStocks}
         rowKey="stock_code"
         loading={loading}
         scroll={{ x: 'max-content' }}
@@ -159,6 +220,23 @@ const StockManagement = () => {
           showTotal: (total) => `共 ${total} 条`,
         }}
       />
+
+      <Modal
+        title={`编辑板块 — ${sectorModal.record?.stock_name || ''} (${sectorModal.record?.stock_code || ''})`}
+        open={sectorModal.open}
+        onOk={onSectorSave}
+        onCancel={() => setSectorModal({ open: false, record: null })}
+        confirmLoading={sectorLoading}
+        okText="保存"
+        cancelText="取消"
+      >
+        <Input
+          placeholder="输入板块名称，如：银行、新能源、半导体"
+          value={sectorInput}
+          onChange={e => setSectorInput(e.target.value)}
+          onPressEnter={onSectorSave}
+        />
+      </Modal>
     </div>
   )
 }

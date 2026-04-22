@@ -18,11 +18,11 @@ logger = logging.getLogger(__name__)
 
 
 class BlogScheduler:
-    def __init__(self, db: MySQLDatabase, email_config: dict):
+    def __init__(self, db: MySQLDatabase, email_config: dict, quant_scheduler=None):
         self.db = db
         self.email_config = email_config
         self.is_running = False
-        self._agent = BlogReActAgent(db)
+        self._agent = BlogReActAgent(db, quant_scheduler=quant_scheduler)
 
     def _in_active_hours(self) -> bool:
         """判断当前是否在 07:00~23:00 活跃时间段内"""

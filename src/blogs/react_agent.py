@@ -5,7 +5,7 @@ import logging
 from typing import Annotated, List, Dict
 
 from langchain_core.tools import tool
-from langchain_core.messages import SystemMessage
+from langchain_core.messages import SystemMessage, ToolMessage
 from langgraph.graph import StateGraph, END
 from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode
@@ -16,7 +16,7 @@ from src.database import MySQLDatabase
 
 logger = logging.getLogger(__name__)
 
-SYSTEM_PROMPT = """你是一名拥有10年A股与美股双市场经验的资深股票分析师，专注于解读市场情绪与短线交易逻辑。请对以下股票博主的发言进行专业解码，生成一份结构清晰、逻辑严谨的分析报告。报告必须严格遵循以下结构：
+SYSTEM_PROMPT = """你是一名资深股票分析师，专注于解读市场情绪与短线交易逻辑。请对以下股票博主的发言进行专业解码，生成一份结构清晰、逻辑严谨的分析报告。报告必须严格遵循以下结构：
 
 1.核心观点
 
@@ -30,29 +30,32 @@ SYSTEM_PROMPT = """你是一名拥有10年A股与美股双市场经验的资深�
 
 博主对不同板块和标的的细分观点：对于不同板块，博主持什么观点
 
-论据与事实支撑：包括基本面和技术面解读，整理博主提到的所有技术指标（如五日线、均线死叉等）及其解读、提取博主引用的业绩数据、行业动态等实质性信息
+论据与事实支撑：包括基本面和技术面解读，并且需要给出具体板块对应的个股分析。
 
-3.市场验证
+3.市场情况
 
-对比博主观点与当日实际盘面表现，指出吻合点与矛盾点
+对比博主观点与当日实际盘面表现，是否有符合博主预测或者矛盾点。并找出潜在的博主和技术面都比较看好的股票。
+针对个股的分析需要结合 get_stock_technical_history 工具进行详细分析
 
 4.操作建议
 
-将博主的模糊表述转化为明确的交易动作，如："沿五日线买入"→"当股价回调至5日均线±1%时建仓30%"），对于空仓观望着、重仓者、轻仓者分别给出具体操作建议
+将博主的模糊表述转化为明确的交易动作，如："沿五日线买入"→"当股价回调至5日均线±1%时建仓30%"），对于空仓观望着、重仓者、轻仓者分别给出具体操作建议，并且落实到个股上
 
 关键验证：关键验证点：列出2-3个未来24小时内可观察的市场信号，用于确认博主观点是否成立
 
 输出要求：
 
-仅基于博主发言内容进行分析，不添加外部信息
+仅基于博主发言内容和数据库分析结果进行分析，不添加外部信息
 
 用专业但易懂的语言表述，避免过度术语化
 
 重点内容加粗，保持精简篇幅
+
+尽量给出明确个股的买入/卖出的建议
 """
 
 
-def _build_tools(db: MySQLDatabase) -> list:
+def _build_tools(db: MySQLDatabase, quant_scheduler=None) -> list:
     """通过闭包注入数据库依赖，返回工具列表。用 @register 替代 @tool，自动收集。"""
     _tools: list = []
 
@@ -63,7 +66,7 @@ def _build_tools(db: MySQLDatabase) -> list:
 
     @register
     def get_stock_db_analysis(stock_code: str) -> str:
-        """查询数据库中指定股票的最新AI量化分析结果（含技术面、多空观点、综合结论）。
+        """查询数据库中指定股票的量化分析结果（包含技术指标、信号)。
         stock_code: A股股票代码，如 '600036'、'000001'、'300750'
         """
         try:
@@ -79,8 +82,10 @@ def _build_tools(db: MySQLDatabase) -> list:
             ts = r.get("timestamp", "")
             signall = r.get("signall", "未知")
             tech_score = r.get("tech_score", "")
-            position = r.get("position", "")
-            lines.append(f"[{ts}] 信号:{signall} 技术评分:{tech_score} 仓位建议:{position}")
+            stock_name = r.get("pstock_name", "")
+            risk_level = r.get("risk_level","")
+            indicators_json = r.get("indicators_json","")
+            lines.append(f"[{ts}] 股票名:{stock_name} 信号:{signall} 技术评分:{tech_score} 风险:{risk_level} ")
 
         return f"{stock_code} 最近分析:\n" + "\n---\n".join(lines)
 
@@ -101,37 +106,76 @@ def _build_tools(db: MySQLDatabase) -> list:
         if not results:
             return f"未找到板块 '{sector_name}' 下的分析记录"
 
-        lines = [f"{r['stock_code']} 信号:{r.get('signall','未知')} 技术评分:{r.get('tech_score','')} [{r.get('timestamp','')}]"
-                 for r in results]
+        lines = [
+            f"{r['stock_code']} {r.get('stock_name','')} "
+            f"价格:{r.get('price','')} 涨跌:{r.get('change_pct','')}% "
+            f"信号:{r.get('signall','未知')}  "
+            f"风险:{r.get('risk_level','')} "
+            for r in results
+        ]
         return f"板块 [{sector_name}] 个股分析:\n" + "\n".join(lines)
 
     @register
-    def get_stock_technical_history(stock_code: str, days: int = 30) -> str:
-        """获取指定股票近 N 天的历史技术指标数据（OHLCV + MA/RSI/MACD/布林带/ATR）。
+    def get_stock_technical_history(stock_code: str, days: int = 10) -> str:
+        """对指定股票近 N 天技术指标进行专业技术面分析，返回趋势判断、动量、布林、量价、综合结论。
+        适用场景：需要判断股票的买入卖出情况，深入分析某只股票的趋势、动量、布林通道时调用
         stock_code: A股股票代码，如 '600036'、'000001'
-        days: 回溯天数，默认30天
+        days: 回溯天数，默认10天
         """
         records = db.get_stock_indicators_history_list(stock_code, days=days)
         if not records:
             return f"数据库中暂无 {stock_code} 的技术指标数据"
 
-        lines = []
-        for r in records:
-            date = str(r.get("calc_date", ""))
-            close = r.get("close", "")
-            vol = r.get("volume", "")
-            ma5 = r.get("ma5", "")
-            ma20 = r.get("ma20", "")
-            rsi = r.get("rsi", "")
-            macd = r.get("macd", "")
-            boll_u = r.get("boll_upper", "")
-            boll_l = r.get("boll_lower", "")
-            lines.append(
-                f"{date} 收:{close} 量:{vol} MA5:{ma5} MA20:{ma20} "
-                f"RSI:{rsi} MACD:{macd} 布林[{boll_l}~{boll_u}]"
-            )
+        stock_data = db.get_recent_analysis(stock_code, limit=1)
 
-        return f"{stock_code} 近{days}天技术指标（共{len(lines)}条）:\n" + "\n".join(lines)
+        prompt = f"""
+你是一名资深 A 股技术分析师，擅长从 K 线形态、量价关系和技术指标中判断趋势与拐点。
+
+请基于以下两组数据，给出该股当前的技术面研判：
+
+【最近分析信号】（来自量化系统，包含信号类型、信号强度、当前价格）：
+{stock_data}
+
+【近 {days} 日技术指标明细】（字段：calc_date, open, high, low, close, volume, ma5, ma10, ma20, ma60, rsi, macd, boll_upper, boll_middle, boll_lower, atr）：
+{records}
+
+分析要求：
+1. **趋势判断**：结合均线（MA5/10/20/60）排列方向，判断当前处于上升/震荡/下降趋势。
+2. **动量与超买超卖**：分析 RSI 当前位置（>70 超买，<30 超卖），结合 MACD 金叉/死叉信号。
+3. **布林通道**：判断价格相对于 boll_upper/middle/lower 的位置，识别突破或收敛信号。
+4. **量价配合**：观察近期成交量与价格变动是否同向，验证趋势有效性。
+5. **波动风险**：参考 ATR 评估当前波动率水平，给出合理的短期止损参考幅度。
+6. **综合结论**：给出"看多 / 中性 / 看空"的明确技术面倾向，并说明核心依据（不超过 150 字）。
+
+请用中文回答，语言简洁专业，直接输出分析文本，不要包含 JSON 格式或 Markdown 标记。
+"""
+        try:
+            from src.agents.agent_config import get_deepseek_llm as _get_llm
+            _llm = _get_llm()
+            result = _llm.invoke(prompt)
+            return f"{stock_code} 技术面分析:\n{result.content.strip()}"
+        except Exception as e:
+            logger.error(f"技术面子分析失败 {stock_code}: {e}")
+            return f"技术面分析暂时不可用: {e}"
+
+    if quant_scheduler:
+        @register
+        def run_quant_analysis(stock_code: str) -> str:
+            """对数据库中尚无记录的股票立即执行一次量化计算，并将结果写入数据库。
+            适用场景：博主提到某只股票，但 get_stock_db_analysis 返回无记录时调用。
+            stock_code: A股股票代码，如 '600036'、'000001'
+            """
+            try:
+                logger.info(f"🔢 触发量化计算: {stock_code}")
+                quant_scheduler.run_single_stock(stock_code)
+                results = db.get_recent_analysis(stock_code, limit=1)
+                if results:
+                    r = results[0]
+                    return (f"{stock_code} 量化计算完成: 信号={r.get('signall','未知')} "
+                            f"技术评分={r.get('tech_score','')} 风险={r.get('risk_level','')}")
+                return f"{stock_code} 量化计算已执行，但暂无结果（可能数据不足）"
+            except Exception as e:
+                return f"量化计算失败: {e}"
 
     
     def get_stock_news(keyword: str) -> str:
@@ -179,8 +223,28 @@ def _build_graph(llm, tools: list):
         messages = state["messages"]
         if not any(isinstance(m, SystemMessage) for m in messages):
             messages = [SystemMessage(content=SYSTEM_PROMPT)] + messages
+        # get_all_sector_names 返回的全量列表用完即压缩，避免后续轮次携带大量无关内容
+        last_msg = messages[-1]
+        compressed = []
+        for msg in messages:
+            if (
+                isinstance(msg, ToolMessage)
+                and msg.name == "get_all_sector_names"
+                and msg is not last_msg
+                and not msg.content.startswith("[已压缩]")
+            ):
+                count = msg.content.count("、") + 1
+                msg = ToolMessage(
+                    content=f"[已压缩] 板块名称列表已获取，共 {count} 个板块",
+                    tool_call_id=msg.tool_call_id,
+                    name=msg.name,
+                )
+            compressed.append(msg)
+        messages = compressed
         logger.info(f"🧠 LLM 调用中，当前消息轮数: {len(messages)}")
+        logger.info(f"{messages}")
         response = llm_with_tools.invoke(messages)
+        logger.info(f"{response}")
         tool_calls = getattr(response, "tool_calls", None)
         if tool_calls:
             logger.info(f"🔧 LLM 决定调用工具: {[t['name'] for t in tool_calls]}")
@@ -209,10 +273,10 @@ class BlogReActAgent:
     对外保持与原 analyze_batch() 相同的调用接口，可无缝替换 scheduler.py 中的调用。
     """
 
-    def __init__(self, db: MySQLDatabase, llm=None):
+    def __init__(self, db: MySQLDatabase, llm=None, quant_scheduler=None):
         self.db = db
-        _llm = llm or get_deepseek_llm()
-        tools = _build_tools(db)
+        _llm =  get_deepseek_llm()
+        tools = _build_tools(db, quant_scheduler)
         self._graph = _build_graph(_llm, tools)
 
     def analyze_post(self, content: str, blogger_name: str) -> str:

@@ -208,7 +208,7 @@ const Dashboard = () => {
   const handleSearch = (value) => {
     setSearchText(value)
     const filtered = analysisData.filter(item =>
-      item.stock_code.includes(value) || item.stock_name.includes(value)
+      item.stock_code.includes(value) || item.stock_name.includes(value) || (item.sector_names || '').includes(value)
     )
     setFilteredData(filtered)
   }
@@ -264,6 +264,18 @@ const Dashboard = () => {
       dataIndex: 'stock_name',
       key: 'stock_name',
       sorter: (a, b) => a.stock_name.localeCompare(b.stock_name),
+    },
+    {
+      title: '所属板块',
+      dataIndex: 'sector_names',
+      key: 'sector_names',
+      responsive: ['md'],
+      render: (names) => {
+        if (!names) return <span style={{ color: '#bbb' }}>-</span>
+        return names.split(',').map(n => (
+          <Tag key={n} color="geekblue" style={{ marginBottom: 2 }}>{n}</Tag>
+        ))
+      },
     },
     {
       title: '当前价格',
@@ -377,7 +389,7 @@ const Dashboard = () => {
       <Title level={3}>仪表盘 - 实时分析数据</Title>
       <div style={{ marginBottom: 16, display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between' }}>
         <Search
-          placeholder="搜索股票代码或名称"
+          placeholder="搜索股票代码或名称或所属板块名称"
           allowClear
           enterButton={<Button icon={<SearchOutlined />} />}
           onSearch={handleSearch}

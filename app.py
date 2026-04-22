@@ -54,10 +54,13 @@ socketio = SocketIO(app, cors_allowed_origins="*",async_mode='threading')
 db = None
 quant_scheduler = None
 try:
-    db_config = MYSQL_CONFIG
-    db = MySQLDatabase(db_config)
+    db = MySQLDatabase(MYSQL_CONFIG)
     logger.info("Database connection pool initialized successfully.")
-    quant_scheduler = QuantScheduler(SCHEDULER_CONFIG)
+    quant_scheduler = QuantScheduler({
+        'mysql_config': MYSQL_CONFIG,
+        'email_config': EMAIL_CONFIG,
+        'scheduler_config': SCHEDULER_CONFIG,
+    })
     logger.info("QuantScheduler initialized successfully.")
 except Exception as e:
     logger.error(f"Database connection failed: {e}", exc_info=True)
@@ -185,6 +188,19 @@ def get_all_monitored_stocks_from_db():
         stocks = db.execute_query(query)
         for stock in stocks:
             stock['updated_at'] = stock['updated_at'].strftime('%Y-%m-%d %H:%M:%S') if stock.get('updated_at') else None
+
+        if stocks:
+            codes = [s['stock_code'] for s in stocks]
+            placeholders = ','.join(['%s'] * len(codes))
+            sector_rows = db.execute_query(
+                f"SELECT stock_code, GROUP_CONCAT(sector_name SEPARATOR ',') AS sector_names "
+                f"FROM stock_sector_mapping WHERE stock_code IN ({placeholders}) GROUP BY stock_code",
+                tuple(codes)
+            )
+            sector_map = {r['stock_code']: r['sector_names'] for r in sector_rows}
+            for stock in stocks:
+                stock['sector_names'] = sector_map.get(stock['stock_code'], '')
+
         return stocks
     except Exception as e:
         logger.error(f"Failed to get stock list: {e}")
@@ -237,7 +253,7 @@ def _fetch_sector_and_analyse(stock_code: str, stock_name: str):
 
     # 2. 触发量化分析
     try:
-        quant_scheduler = QuantScheduler(SCHEDULER_CONFIG)
+
         if quant_scheduler:
             quant_scheduler.run_single_stock(stock_code)
             logger.info(f"量化分析已触发: {stock_code}")
@@ -323,6 +339,32 @@ def delete_stock(stock_code):
         return jsonify({"msg": message}), 200
     else:
         return jsonify({"msg": message}), 404
+
+@app.route('/api/stocks/<string:stock_code>/sector', methods=['PUT'])
+@token_required
+def update_stock_sector(stock_code):
+    """Update sector name for a stock"""
+    data = request.get_json()
+    if not data:
+        return jsonify({"msg": "请求体不能为空"}), 400
+    sector_name = (data.get('sector_name') or '').strip()
+
+    import json as _json, os as _os
+    codes_path = _os.path.join(_os.path.dirname(__file__), 'src', 'data', 'industry_codes.json')
+    try:
+        with open(codes_path, encoding='utf-8') as f:
+            industry_map = _json.load(f)
+        sector_code = industry_map.get(sector_name, '')
+    except Exception:
+        sector_code = ''
+
+    stocks = db.execute_query("SELECT stock_name FROM monitored_stocks WHERE stock_code = %s", (stock_code,))
+    stock_name = stocks[0]['stock_name'] if stocks else ''
+
+    success = db.update_stock_sector(stock_code, stock_name, sector_name, sector_code)
+    if success:
+        return jsonify({"msg": "板块更新成功"}), 200
+    return jsonify({"msg": "板块更新失败"}), 500
 
 @app.route('/api/analysis/latest', methods=['GET'])
 @token_required
@@ -473,12 +515,16 @@ def get_blog_posts():
 
 # ===== Web Server =====
 if __name__ == '__main__':
+    import threading
     logger.info("Starting Flask server...")
-    # 启动博主监控后台线程
+    if quant_scheduler:
+        quant_scheduler.socketio = socketio
+        quant_thread = threading.Thread(target=quant_scheduler.start, daemon=True)
+        quant_thread.start()
+        logger.info("QuantScheduler 后台线程已启动")
     if db:
-        import threading
-        blog_scheduler = BlogScheduler(db, EMAIL_CONFIG)
+        blog_scheduler = BlogScheduler(db, EMAIL_CONFIG, quant_scheduler=quant_scheduler)
         blog_thread = threading.Thread(target=blog_scheduler.start, daemon=True)
-        blog_thread.start()
+        #blog_thread.start()
         logger.info("BlogScheduler 后台线程已启动")
     socketio.run(app, host='0.0.0.0', port=5000, debug=False, allow_unsafe_werkzeug=True)
