@@ -1,16 +1,37 @@
 # main.py
 import logging
 import sys
-import time
+import threading
+
+from flask import Flask, request, jsonify
 
 from config.mysql_config import MYSQL_CONFIG
 from config.email_config import EMAIL_CONFIG
 from config.scheduler_config import SCHEDULER_CONFIG
 from src.scheduler import QuantScheduler
 
+QUANT_API_PORT = 5001
+scheduler = None
+api_app = Flask(__name__)
+
+
+@api_app.route('/api/analyze-stock', methods=['POST'])
+def analyze_stock():
+    data = request.get_json()
+    if not data or not data.get('stock_code'):
+        return jsonify({'msg': 'stock_code is required'}), 400
+    if not scheduler:
+        return jsonify({'msg': '调度器未初始化'}), 503
+    threading.Thread(
+        target=scheduler.run_single_stock,
+        args=(data['stock_code'].strip(),),
+        daemon=True,
+    ).start()
+    return jsonify({'msg': f"{data['stock_code']} 量化分析已触发"}), 200
+
 
 def main():
-    """主函数"""
+    global scheduler
     logging.basicConfig(
         level=logging.INFO,
         format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
@@ -28,7 +49,6 @@ def main():
 
     scheduler = QuantScheduler(config)
 
-    # Check for test mode argument
     if len(sys.argv) > 1 and sys.argv[1] == 'test':
         logging.info("Running in single-shot 'test' mode.")
         try:
@@ -37,6 +57,13 @@ def main():
         except Exception as e:
             logging.error(f"Test run failed: {e}", exc_info=True)
     else:
+        api_thread = threading.Thread(
+            target=lambda: api_app.run(host='0.0.0.0', port=QUANT_API_PORT, use_reloader=False),
+            daemon=True,
+        )
+        api_thread.start()
+        logging.info(f"Quant API 已启动，端口 {QUANT_API_PORT}")
+
         logging.info("Starting in continuous scheduling mode.")
         try:
             scheduler.start()

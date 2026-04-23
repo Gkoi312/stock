@@ -30,7 +30,6 @@ class QuantScheduler:
         self.max_workers = config.get('scheduler_config', {}).get('max_workers', 10)
         self.request_delay = config.get('scheduler_config', {}).get('request_delay', 0.8)
 
-        self.socketio = None  # 由外部注入（app.py 启动后赋值）
         self.is_running = False
         self.last_run_time = None
         self.analysis_count = 0
@@ -278,14 +277,37 @@ class QuantScheduler:
         self.notify_web_server("sucess")
 
     def notify_web_server(self, data):
-        """通知前端分析完成，同进程内直接通过 socketio 广播。"""
-        if self.socketio:
-            try:
-                latest = self.db.get_latest_analysis_results()
-                self.socketio.emit('analysis_update', {'data': latest})
-                logger.info("Socket.IO 推送成功")
-            except Exception as e:
-                logger.error(f"Socket.IO 推送失败: {e}")
+        # ⚠️ 注意 URL 的拼接：
+        # 服务器地址: http://localhost:5000
+        # 路由路径:   /api/internal/notify-analysis-complete
+        # 组合起来如下：
+        url = "http://8.130.20.115:5000/api/internal/notify-analysis-complete"
+
+        # 设置请求头 (可选，但推荐加上)
+        headers = {
+            'Content-Type': 'application/json'
+        }
+
+        print(f"📡 正在通知 Web 服务器: {url}")
+
+        try:
+            # 发送 POST 请求
+            # json=data 会自动把字典转成 json 字符串，并设置正确的 Content-Type
+            response = requests.post(url, json=data, headers=headers, timeout=5)
+
+            # 检查响应状态码
+            if response.status_code == 200:
+                print("✅ 通知成功！Web 服务器已接收。")
+                # print("服务器返回:", response.json())
+            else:
+                print(f"❌ 通知失败，状态码: {response.status_code}")
+                print("错误信息:", response.text)
+                print()
+
+        except requests.exceptions.ConnectionError:
+            print("❌ 连接失败：无法连接到 Web 服务器 (可能服务器没启动？)")
+        except Exception as e:
+            print(f"❌ 发生未知错误: {e}")
 
 
     def _is_workday(self, today: date) -> bool:

@@ -56,12 +56,6 @@ quant_scheduler = None
 try:
     db = MySQLDatabase(MYSQL_CONFIG)
     logger.info("Database connection pool initialized successfully.")
-    quant_scheduler = QuantScheduler({
-        'mysql_config': MYSQL_CONFIG,
-        'email_config': EMAIL_CONFIG,
-        'scheduler_config': SCHEDULER_CONFIG,
-    })
-    logger.info("QuantScheduler initialized successfully.")
 except Exception as e:
     logger.error(f"Database connection failed: {e}", exc_info=True)
 
@@ -253,10 +247,13 @@ def _fetch_sector_and_analyse(stock_code: str, stock_name: str):
 
     # 2. 触发量化分析
     try:
-
-        if quant_scheduler:
-            quant_scheduler.run_single_stock(stock_code)
-            logger.info(f"量化分析已触发: {stock_code}")
+        import requests as _req
+        resp = _req.post(
+            'http://localhost:5001/api/analyze-stock',
+            json={'stock_code': stock_code},
+            timeout=5,
+        )
+        logger.info(f"量化分析已触发: {stock_code} -> {resp.json().get('msg')}")
     except Exception as e:
         logger.error(f"量化分析触发失败 [{stock_code}]: {e}")
 
@@ -517,13 +514,8 @@ def get_blog_posts():
 if __name__ == '__main__':
     import threading
     logger.info("Starting Flask server...")
-    if quant_scheduler:
-        quant_scheduler.socketio = socketio
-        quant_thread = threading.Thread(target=quant_scheduler.start, daemon=True)
-        quant_thread.start()
-        logger.info("QuantScheduler 后台线程已启动")
     if db:
-        blog_scheduler = BlogScheduler(db, EMAIL_CONFIG, quant_scheduler=quant_scheduler)
+        blog_scheduler = BlogScheduler(db, EMAIL_CONFIG)
         blog_thread = threading.Thread(target=blog_scheduler.start, daemon=True)
         blog_thread.start()
         logger.info("BlogScheduler 后台线程已启动")
