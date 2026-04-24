@@ -1,8 +1,8 @@
 // /Users/zhangtengda/quanlai/frontend/src/pages/AiAnalysisDashboard.jsx
 import React, { useState, useEffect, useRef } from 'react';
-import { getAiAnalysis, analyzeStock } from '../services/api';
-import { Card, Table, Spin, Typography, Tag, Row, Col, Input, Space, Select, message, Descriptions, Divider, Timeline } from 'antd';
-import { RiseOutlined, FallOutlined, DashOutlined, BulbOutlined, SearchOutlined, LoadingOutlined, RobotOutlined } from '@ant-design/icons';
+import { getAiAnalysis, analyzeStock, getAiAnalysisHistory, getAiAnalysisDetail } from '../services/api';
+import { Card, Table, Spin, Typography, Tag, Row, Col, Input, Space, Select, message, Descriptions, Divider, Timeline, Tooltip, Modal, Tabs } from 'antd';
+import { RiseOutlined, FallOutlined, DashOutlined, BulbOutlined, SearchOutlined, LoadingOutlined, RobotOutlined, HistoryOutlined } from '@ant-design/icons';
 import { io } from 'socket.io-client';
 
 const { Title, Paragraph, Text } = Typography;
@@ -34,6 +34,18 @@ const AiAnalysisDashboard = () => {
   const [currentReason, setCurrentReason] = useState("");
   const socketRef = useRef(null);
 
+  // 历史记录状态
+  const [historyData, setHistoryData] = useState([]);
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyPage, setHistoryPage] = useState(1);
+  const historyInitedRef = useRef(false);
+
+  // 详情弹窗状态
+  const [detailVisible, setDetailVisible] = useState(false);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailData, setDetailData] = useState(null);
+
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -47,6 +59,12 @@ const AiAnalysisDashboard = () => {
       }
     };
     fetchData();
+
+    // 历史记录：主内容加载完成后再触发，避免阻塞首屏
+    if (!historyInitedRef.current) {
+      historyInitedRef.current = true;
+      setTimeout(() => fetchHistory(1), 0);
+    }
 
     // 建立 Socket 连接
     const socket = io(SOCKET_IO_URL);
@@ -84,6 +102,34 @@ const AiAnalysisDashboard = () => {
       socket.disconnect();
     };
   }, []);
+
+  const openDetail = async (analysisId) => {
+    setDetailData(null);
+    setDetailVisible(true);
+    setDetailLoading(true);
+    try {
+      const res = await getAiAnalysisDetail(analysisId);
+      setDetailData(res.data || null);
+    } catch (err) {
+      message.error('获取详情失败');
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const fetchHistory = async (page = 1) => {
+    setHistoryLoading(true);
+    try {
+      const result = await getAiAnalysisHistory(null, page, 5);
+      setHistoryData(result.items || []);
+      setHistoryTotal(result.total || 0);
+      setHistoryPage(page);
+    } catch (err) {
+      console.error('获取历史分析记录失败:', err);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
 
   const handleSingleStockSearch = async (value) => {
     if (!value) {
@@ -277,6 +323,93 @@ const AiAnalysisDashboard = () => {
           </Card>
         </Col>
 
+        {/* 历史分析记录 */}
+        <Col span={24}>
+          <Card
+            bordered={false}
+            style={{ boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}
+            title={<Space><HistoryOutlined /> AI 个股分析历史记录</Space>}
+          >
+            <Table
+              loading={historyLoading}
+              dataSource={historyData}
+              rowKey="id"
+              size="middle"
+              scroll={{ x: 'max-content' }}
+              pagination={{
+                current: historyPage,
+                pageSize: 5,
+                total: historyTotal,
+                showTotal: (total) => `共 ${total} 条`,
+                onChange: (page) => fetchHistory(page),
+                showSizeChanger: false,
+              }}
+              columns={[
+                {
+                  title: '股票',
+                  key: 'stock',
+                  width: 140,
+                  render: (_, r) => <Text strong>{r.stock_code} {r.stock_name}</Text>,
+                },
+                {
+                  title: '现价',
+                  dataIndex: 'price',
+                  key: 'price',
+                  width: 90,
+                  align: 'center',
+                  render: (v) => v ? `¥${v}` : '--',
+                },
+                {
+                  title: '建议',
+                  dataIndex: 'recommendation',
+                  key: 'recommendation',
+                  width: 90,
+                  align: 'center',
+                  render: (text) => {
+                    const { color, icon } = getRecommendationTag(text);
+                    return <Tag color={color} icon={icon}>{text}</Tag>;
+                  },
+                },
+                {
+                  title: '止盈 / 止损',
+                  key: 'tp_sl',
+                  width: 130,
+                  align: 'center',
+                  render: (_, r) => (r.tp && r.sl) ? `${r.tp} / ${r.sl}` : '--',
+                },
+                {
+                  title: '分析理由',
+                  dataIndex: 'reason',
+                  key: 'reason',
+                  render: (text) => (
+                    <Tooltip title={text} overlayStyle={{ maxWidth: 480 }}>
+                      <div style={{ maxWidth: 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'pointer' }}>
+                        {text}
+                      </div>
+                    </Tooltip>
+                  ),
+                },
+                {
+                  title: '分析时间',
+                  dataIndex: 'created_at',
+                  key: 'created_at',
+                  width: 170,
+                  align: 'center',
+                },
+                {
+                  title: '操作',
+                  key: 'action',
+                  width: 90,
+                  align: 'center',
+                  render: (_, r) => (
+                    <a onClick={() => openDetail(r.id)}>查看详情</a>
+                  ),
+                },
+              ]}
+            />
+          </Card>
+        </Col>
+
         {/* 全局市场分析 */}
         <Col span={24}>
           <Card bordered={false} style={{ boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }}>
@@ -301,6 +434,63 @@ const AiAnalysisDashboard = () => {
           </Card>
         </Col>
       </Row>
+
+      {/* AI 分析详情弹窗 */}
+      <Modal
+        title="AI 分析过程详情"
+        open={detailVisible}
+        onCancel={() => setDetailVisible(false)}
+        footer={null}
+        width={800}
+        styles={{ body: { maxHeight: '70vh', overflowY: 'auto' } }}
+      >
+        {detailLoading ? (
+          <div style={{ textAlign: 'center', padding: '40px' }}>
+            <Spin tip="加载中..." />
+          </div>
+        ) : detailData ? (
+          <Tabs
+            defaultActiveKey="news"
+            items={[
+              {
+                key: 'news',
+                label: '新闻分析',
+                children: (
+                  <div style={{ background: '#f8f9fa', padding: '16px', borderRadius: '6px', borderLeft: '4px solid #1890ff' }}>
+                    <Paragraph style={{ fontSize: '14px', lineHeight: '1.8', whiteSpace: 'pre-wrap', marginBottom: 0 }}>
+                      {detailData.news_summary || '暂无数据'}
+                    </Paragraph>
+                  </div>
+                ),
+              },
+              {
+                key: 'technical',
+                label: '技术面分析',
+                children: (
+                  <div style={{ background: '#f8f9fa', padding: '16px', borderRadius: '6px', borderLeft: '4px solid #52c41a' }}>
+                    <Paragraph style={{ fontSize: '14px', lineHeight: '1.8', whiteSpace: 'pre-wrap', marginBottom: 0 }}>
+                      {detailData.technical_view || '暂无数据'}
+                    </Paragraph>
+                  </div>
+                ),
+              },
+              {
+                key: 'judge',
+                label: '裁判终裁',
+                children: (
+                  <div style={{ background: '#f8f9fa', padding: '16px', borderRadius: '6px', borderLeft: '4px solid #fa8c16' }}>
+                    <Paragraph style={{ fontSize: '14px', lineHeight: '1.8', whiteSpace: 'pre-wrap', marginBottom: 0 }}>
+                      {detailData.judge_report || '暂无数据'}
+                    </Paragraph>
+                  </div>
+                ),
+              },
+            ]}
+          />
+        ) : (
+          <div style={{ textAlign: 'center', padding: '40px', color: '#999' }}>暂无详情数据</div>
+        )}
+      </Modal>
     </div>
   );
 };

@@ -397,8 +397,10 @@ def api_get_stock_report():
     try:
         # 2. 异步逻辑处理 (确保 run_agent_logic 内部没有阻塞)
         # 传入 emit_callback 以支持流式进度推送
-        final_report = asyncio.run(run_agent_logic(stock_code, emit_callback=emit_progress, model=model))
-        
+        final_report, analysis_context = asyncio.run(
+            run_agent_logic(stock_code, emit_callback=emit_progress, model=model)
+        )
+
         # 3. 解析 JSON (增加异常处理，防止 agent 返回的不是合法 JSON 字符串)
         if isinstance(final_report, str):
             report_data = json.loads(final_report)
@@ -407,14 +409,22 @@ def api_get_stock_report():
 
         # 4. 安全提取数据 (防止 stock_details 为空或不存在导致的 IndexError)
         stock_details = report_data.get("stock_details", [])
-        ##printf(stock_details)
         if not stock_details:
             return jsonify({
-                "status": "error", 
+                "status": "error",
                 "msg": f"No analysis data found for {stock_code}"
             }), 404
 
-        # 5. 返回规范的响应结构
+        # 5. 保存分析结果 + 过程详情到数据库
+        if db:
+            try:
+                analysis_id = db.save_individual_stock_analysis(stock_details[0])
+                if analysis_id:
+                    db.save_ai_analysis_detail(analysis_id, stock_code, analysis_context)
+            except Exception as save_err:
+                print(f"Warning: 保存分析结果失败: {save_err}")
+
+        # 6. 返回规范的响应结构
         return jsonify({
             "status": "success",
             "data": stock_details[0]  # 只提取数组第一项
@@ -432,6 +442,29 @@ def get_total_market_analysis():
         "stock_details": [] # 数据库里的核心股列表
     })
 
+
+@app.route('/api/analysis/ai/stock/history', methods=['GET'])
+@token_required
+def get_ai_analysis_history():
+    """分页获取 AI 个股分析历史记录"""
+    if not db:
+        return jsonify({"msg": "Database connection is not available."}), 500
+    stock_code = request.args.get('stock_code') or None
+    page = request.args.get('page', 1, type=int)
+    page_size = request.args.get('page_size', 5, type=int)
+    result = db.get_ai_analysis_history(stock_code=stock_code, page=page, page_size=page_size)
+    return jsonify(result), 200
+
+@app.route('/api/analysis/ai/stock/detail/<int:analysis_id>', methods=['GET'])
+@token_required
+def get_ai_analysis_detail(analysis_id):
+    """根据 analysis_id 获取 AI 分析过程详情"""
+    if not db:
+        return jsonify({"msg": "Database connection is not available."}), 500
+    detail = db.get_ai_analysis_detail(analysis_id)
+    if not detail:
+        return jsonify({"status": "error", "msg": "详情不存在"}), 404
+    return jsonify({"status": "success", "data": detail}), 200
 
 @app.route('/api/stocks/<string:stock_code>/daily-analysis', methods=['GET'])
 @token_required
@@ -459,6 +492,49 @@ def notify_analysis_complete():
 
         return jsonify({"msg":"Push failed"}),500
 
+
+
+# ===== Chat Agent API =====
+
+@app.route('/api/chat', methods=['POST'])
+@token_required
+def chat():
+    """流式对话接口，SSE 格式返回"""
+    from flask import Response, stream_with_context
+    import json as _json
+    from src.agents.chat.agent import chat_stream
+
+    data = request.get_json()
+    if not data or not data.get('message'):
+        return jsonify({'msg': 'message is required'}), 400
+
+    message = data['message'].strip()
+    session_id = data.get('session_id')
+    model = data.get('model', 'doubao')
+
+    def generate():
+        for chunk in chat_stream(message, session_id, model, db):
+            yield f"data: {_json.dumps(chunk, ensure_ascii=False)}\n\n"
+
+    return Response(
+        stream_with_context(generate()),
+        mimetype='text/event-stream',
+        headers={
+            'Cache-Control': 'no-cache',
+            'X-Accel-Buffering': 'no',
+        }
+    )
+
+
+@app.route('/api/chat/session', methods=['DELETE'])
+@token_required
+def clear_chat_session():
+    """清除指定 session 的对话历史"""
+    from src.agents.chat.agent import clear_session
+    session_id = request.args.get('session_id')
+    if session_id:
+        clear_session(session_id)
+    return jsonify({'msg': 'ok'}), 200
 
 
 # ===== 博主来源管理 API =====
@@ -517,6 +593,6 @@ if __name__ == '__main__':
     if db:
         blog_scheduler = BlogScheduler(db, EMAIL_CONFIG)
         blog_thread = threading.Thread(target=blog_scheduler.start, daemon=True)
-        blog_thread.start()
+        #blog_thread.start()
         logger.info("BlogScheduler 后台线程已启动")
     socketio.run(app, host='0.0.0.0', port=5000, debug=False, allow_unsafe_werkzeug=True)

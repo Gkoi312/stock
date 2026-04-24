@@ -95,6 +95,18 @@ export const analyzeStock = async (stockCode, clientId = null, model = null) => 
   }
 };
 
+export const getAiAnalysisDetail = async (analysisId) => {
+  const response = await api.get(`/analysis/ai/stock/detail/${analysisId}`);
+  return response.data;
+};
+
+export const getAiAnalysisHistory = async (stockCode = null, page = 1, pageSize = 5) => {
+  const params = { page, page_size: pageSize };
+  if (stockCode) params.stock_code = stockCode;
+  const response = await api.get('/analysis/ai/stock/history', { params });
+  return response.data;
+};
+
 // ===== 博主管理 =====
 export const getBlogSources = () => api.get('/blog-sources')
 export const addBlogSource = (name, url, platform) => api.post('/blog-sources', { name, url, platform })

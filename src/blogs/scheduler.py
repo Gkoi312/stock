@@ -3,6 +3,7 @@
 import logging
 import smtplib
 import time
+import traceback
 from datetime import datetime
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
@@ -56,6 +57,7 @@ class BlogScheduler:
             logger.info(f"✅ 告警邮件已发送：{blogger_name}")
         except Exception as e:
             logger.error(f"❌ 告警邮件发送失败: {e}")
+            traceback.print_exc()
 
     def _send_email(self, html_body: str):
         """发送 HTML 邮件"""

@@ -175,8 +175,8 @@ class MySQLDatabase:
         :param stock_data: 包含 name, code, price, recommendation, tp, sl, reason 的字典
         """
         query = """
-            INSERT INTO individual_stock_ai_analysis 
-            (stock_code, stock_name, price, recommendation, tp, sl, reason) 
+            INSERT INTO individual_stock_ai_analysis
+            (stock_code, stock_name, price, recommendation, tp, sl, reason)
             VALUES (%s, %s, %s, %s, %s, %s, %s)
         """
         params = (
@@ -854,6 +854,79 @@ class MySQLDatabase:
         except Exception as e:
             logger.error(f"获取每日分析历史失败 [{stock_code}]: {e}")
             return []
+
+    def save_ai_analysis_detail(self, analysis_id: int, stock_code: str, detail: Dict) -> int:
+        """保存 AI 分析过程详情（新闻分析 / 技术面 / 裁判终裁）"""
+        query = """
+            INSERT INTO individual_stock_ai_analysis_detail
+                (analysis_id, stock_code, news_summary, technical_view, judge_report)
+            VALUES (%s, %s, %s, %s, %s)
+        """
+        params = (
+            analysis_id,
+            stock_code,
+            detail.get('news_summary', ''),
+            detail.get('technical_view', ''),
+            detail.get('judge_report', ''),
+        )
+        detail_id = self.execute_insert(query, params)
+        # 回写 detail_id 到主表，方便正向关联查询
+        self.execute_update(
+            "UPDATE individual_stock_ai_analysis SET detail_id = %s WHERE id = %s",
+            (detail_id, analysis_id)
+        )
+        logger.info(f"✅ 保存分析详情成功，detail_id={detail_id}, analysis_id={analysis_id}")
+        return detail_id
+
+    def get_ai_analysis_detail(self, analysis_id: int) -> Dict:
+        """按 analysis_id 查询分析过程详情"""
+        query = """
+            SELECT detail_id, analysis_id, stock_code, news_summary, technical_view, judge_report, created_at
+            FROM individual_stock_ai_analysis_detail
+            WHERE analysis_id = %s
+        """
+        row = self.execute_query(query, (analysis_id,), fetch_one=True)
+        if row and row.get('created_at'):
+            row['created_at'] = row['created_at'].strftime('%Y-%m-%d %H:%M:%S')
+        return row or {}
+
+    def get_ai_analysis_history(self, stock_code: str = None, page: int = 1, page_size: int = 5) -> Dict:
+        """分页查询 individual_stock_ai_analysis，可按股票代码过滤，按 created_at 倒序"""
+        offset = (page - 1) * page_size
+        try:
+            if stock_code:
+                total_row = self.execute_query(
+                    "SELECT COUNT(*) AS total FROM individual_stock_ai_analysis WHERE stock_code = %s",
+                    (stock_code,), fetch_one=True
+                )
+                rows = self.execute_query(
+                    """SELECT id, stock_code, stock_name, price, recommendation, tp, sl, reason, detail_id, created_at
+                       FROM individual_stock_ai_analysis
+                       WHERE stock_code = %s
+                       ORDER BY created_at DESC
+                       LIMIT %s OFFSET %s""",
+                    (stock_code, page_size, offset)
+                )
+            else:
+                total_row = self.execute_query(
+                    "SELECT COUNT(*) AS total FROM individual_stock_ai_analysis",
+                    fetch_one=True
+                )
+                rows = self.execute_query(
+                    """SELECT id, stock_code, stock_name, price, recommendation, tp, sl, reason, detail_id, created_at
+                       FROM individual_stock_ai_analysis
+                       ORDER BY created_at DESC
+                       LIMIT %s OFFSET %s""",
+                    (page_size, offset)
+                )
+            total = total_row.get('total', 0) if total_row else 0
+            for row in rows:
+                if row.get('created_at'):
+                    row['created_at'] = row['created_at'].strftime('%Y-%m-%d %H:%M:%S')
+            return {'total': total, 'items': rows}
+        except Exception as e:
+            logger.error(f"分页查询 AI 分析历史失败: {e}")
+            return {'total': 0, 'items': []}
 
     def get_all_sectors(self):
         """3. 获取全量的板块以及每个板块对应的股票代码 (通用 List[Dict] 格式)
