@@ -116,11 +116,18 @@ async def run_agent_logic(stock_code: str, emit_callback=None, model: str = None
     print(f"jjjjj:\n {final_state.get('final_report')}")
     report_json = clean_and_parse_llm_json(final_state.get("final_report"))
     print(f"jjj2jjj:\n{report_json}")
-    
+
+    # 提取分析过程中的中间内容，供调用方保存详情
+    analysis_context = {
+        "news_summary":   final_state.get("news", ""),
+        "technical_view": final_state.get("technical_view", ""),
+        "judge_report":   final_state.get("judge_report", ""),
+    }
+
     if emit_callback and report_json:
         emit_callback('ai_finish', {'result': report_json})
-        
-    return report_json
+
+    return report_json, analysis_context
 
 def clean_and_parse_llm_json(raw_text):
     """
