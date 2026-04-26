@@ -615,6 +615,6 @@ if __name__ == '__main__':
     if db:
         blog_scheduler = BlogScheduler(db, EMAIL_CONFIG)
         blog_thread = threading.Thread(target=blog_scheduler.start, daemon=True)
-        #blog_thread.start()
+        blog_thread.start()
         logger.info("BlogScheduler 后台线程已启动")
     socketio.run(app, host='0.0.0.0', port=5000, debug=False, allow_unsafe_werkzeug=True)
