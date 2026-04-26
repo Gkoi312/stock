@@ -1,7 +1,8 @@
 // /Users/zhangtengda/quanlai/frontend/src/pages/AiAnalysisDashboard.jsx
 import React, { useState, useEffect, useRef } from 'react';
+import ReactMarkdown from 'react-markdown';
 import { getAiAnalysis, analyzeStock, getAiAnalysisHistory, getAiAnalysisDetail } from '../services/api';
-import { Card, Table, Spin, Typography, Tag, Row, Col, Input, Space, Select, message, Descriptions, Divider, Timeline, Tooltip, Modal, Tabs } from 'antd';
+import { Card, Table, Spin, Typography, Tag, Row, Col, Input, Space, Select, message, Descriptions, Divider, Timeline, Tooltip, Modal, Tabs, Progress } from 'antd';
 import { RiseOutlined, FallOutlined, DashOutlined, BulbOutlined, SearchOutlined, LoadingOutlined, RobotOutlined, HistoryOutlined } from '@ant-design/icons';
 import { io } from 'socket.io-client';
 
@@ -10,6 +11,99 @@ const { Search } = Input;
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'
 const SOCKET_IO_URL = API_BASE_URL.replace('/api', '')
+
+// 统一的 Markdown 渲染组件，保持与 antd Typography 风格一致
+const MarkdownContent = ({ children, style }) => (
+  <div className="md-content" style={{ fontSize: '14px', lineHeight: '1.8', color: '#333', ...style }}>
+    <ReactMarkdown>{children || ''}</ReactMarkdown>
+  </div>
+);
+
+// 尝试从字符串中解析 JSON（兼容 ```json...``` 和裸 JSON）
+function tryParseJudgeJson(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'object') return raw;
+  let str = raw.trim();
+  const m = str.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (m) str = m[1].trim();
+  const s = str.indexOf('{'), e = str.lastIndexOf('}');
+  if (s !== -1 && e !== -1) str = str.slice(s, e + 1);
+  try { return JSON.parse(str); } catch { return null; }
+}
+
+const VERDICT_MAP = {
+  buy:  { label: '做多', color: '#f6ffed', border: '#52c41a', text: '#389e0d', tag: 'success' },
+  bull: { label: '做多', color: '#f6ffed', border: '#52c41a', text: '#389e0d', tag: 'success' },
+  hold: { label: '观望', color: '#fff7e6', border: '#fa8c16', text: '#d46b08', tag: 'warning' },
+  sell: { label: '做空', color: '#fff1f0', border: '#ff4d4f', text: '#cf1322', tag: 'error'  },
+  bear: { label: '做空', color: '#fff1f0', border: '#ff4d4f', text: '#cf1322', tag: 'error'  },
+};
+
+// 裁判终裁结构化展示组件
+const JudgeVerdictCard = ({ raw }) => {
+  const data = tryParseJudgeJson(raw);
+  if (!data) return <MarkdownContent>{raw || '暂无数据'}</MarkdownContent>;
+
+  const verdictKey = (data.verdict || '').toLowerCase();
+  const style = VERDICT_MAP[verdictKey] || VERDICT_MAP.hold;
+  const confidence = Math.round((data.confidence || 0) * 100);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* 顶部：裁决 + 置信度 */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap',
+        background: style.color, border: `1px solid ${style.border}`,
+        borderRadius: 8, padding: '12px 16px' }}>
+        <div>
+          <div style={{ fontSize: 12, color: '#888', marginBottom: 2 }}>裁判裁决</div>
+          <Tag color={style.tag} style={{ fontSize: 16, padding: '2px 14px', fontWeight: 700 }}>
+            {style.label}
+          </Tag>
+        </div>
+        {data.target_price && (
+          <div>
+            <div style={{ fontSize: 12, color: '#888', marginBottom: 2 }}>目标价区间</div>
+            <span style={{ fontSize: 16, fontWeight: 700, color: style.text }}>
+              ¥{data.target_price}
+            </span>
+          </div>
+        )}
+        <div style={{ flex: 1, minWidth: 140 }}>
+          <div style={{ fontSize: 12, color: '#888', marginBottom: 4 }}>裁判置信度</div>
+          <Progress percent={confidence} size="small" strokeColor={style.border}
+            format={p => <span style={{ color: style.text, fontWeight: 600 }}>{p}%</span>} />
+        </div>
+      </div>
+
+      {/* 争议焦点 */}
+      {data.key_dispute && (
+        <div style={{ background: '#fafafa', borderRadius: 6, padding: '10px 14px',
+          borderLeft: '4px solid #d9d9d9' }}>
+          <div style={{ fontSize: 12, color: '#888', marginBottom: 4 }}>核心争议焦点</div>
+          <MarkdownContent style={{ color: '#555' }}>{data.key_dispute}</MarkdownContent>
+        </div>
+      )}
+
+      {/* 综合摘要 */}
+      {data.summary && (
+        <div style={{ background: '#f0f5ff', borderRadius: 6, padding: '10px 14px',
+          borderLeft: `4px solid #597ef7` }}>
+          <div style={{ fontSize: 12, color: '#888', marginBottom: 4 }}>综合摘要</div>
+          <MarkdownContent>{data.summary}</MarkdownContent>
+        </div>
+      )}
+
+      {/* 详细理由 */}
+      {data.reason && (
+        <div style={{ background: '#f8f9fa', borderRadius: 6, padding: '10px 14px',
+          borderLeft: `4px solid ${style.border}` }}>
+          <div style={{ fontSize: 12, color: '#888', marginBottom: 4 }}>详细判决理由</div>
+          <MarkdownContent>{data.reason}</MarkdownContent>
+        </div>
+      )}
+    </div>
+  );
+};
 
 // 根据建议类型返回不同的颜色和图标
 const getRecommendationTag = (recommendation) => {
@@ -274,16 +368,9 @@ const AiAnalysisDashboard = () => {
                       borderRadius: '6px',
                       borderLeft: '4px solid #1890ff'
                     }}>
-                      <Paragraph style={{ 
-                        fontSize: '15px', 
-                        lineHeight: '1.8', 
-                        color: '#333',
-                        textAlign: 'justify',
-                        marginBottom: 0,
-                        whiteSpace: 'pre-wrap' // 保留长文本的换行
-                      }}>
+                      <MarkdownContent style={{ fontSize: '15px' }}>
                         {singleStockResult.reason}
-                      </Paragraph>
+                      </MarkdownContent>
                     </div>
                   </div>
                 </div>
@@ -314,9 +401,9 @@ const AiAnalysisDashboard = () => {
               {/* 实时流式分析理由 */}
               {currentReason && (
                 <Card title="AI 实时推理过程" size="small" style={{ marginTop: '10px' }}>
-                  <Paragraph style={{ whiteSpace: 'pre-wrap', color: '#666', fontSize: '14px' }}>
+                  <MarkdownContent style={{ color: '#666' }}>
                     {currentReason}
-                  </Paragraph>
+                  </MarkdownContent>
                 </Card>
               )}
             </Space>
@@ -457,9 +544,7 @@ const AiAnalysisDashboard = () => {
                 label: '新闻分析',
                 children: (
                   <div style={{ background: '#f8f9fa', padding: '16px', borderRadius: '6px', borderLeft: '4px solid #1890ff' }}>
-                    <Paragraph style={{ fontSize: '14px', lineHeight: '1.8', whiteSpace: 'pre-wrap', marginBottom: 0 }}>
-                      {detailData.news_summary || '暂无数据'}
-                    </Paragraph>
+                    <MarkdownContent>{detailData.news_summary || '暂无数据'}</MarkdownContent>
                   </div>
                 ),
               },
@@ -468,9 +553,7 @@ const AiAnalysisDashboard = () => {
                 label: '技术面分析',
                 children: (
                   <div style={{ background: '#f8f9fa', padding: '16px', borderRadius: '6px', borderLeft: '4px solid #52c41a' }}>
-                    <Paragraph style={{ fontSize: '14px', lineHeight: '1.8', whiteSpace: 'pre-wrap', marginBottom: 0 }}>
-                      {detailData.technical_view || '暂无数据'}
-                    </Paragraph>
+                    <MarkdownContent>{detailData.technical_view || '暂无数据'}</MarkdownContent>
                   </div>
                 ),
               },
@@ -479,9 +562,7 @@ const AiAnalysisDashboard = () => {
                 label: '裁判终裁',
                 children: (
                   <div style={{ background: '#f8f9fa', padding: '16px', borderRadius: '6px', borderLeft: '4px solid #fa8c16' }}>
-                    <Paragraph style={{ fontSize: '14px', lineHeight: '1.8', whiteSpace: 'pre-wrap', marginBottom: 0 }}>
-                      {detailData.judge_report || '暂无数据'}
-                    </Paragraph>
+                    <JudgeVerdictCard raw={detailData.judge_report} />
                   </div>
                 ),
               },

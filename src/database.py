@@ -933,9 +933,64 @@ class MySQLDatabase:
         返回格式: [ {'sector_name': '板块A', 'stock_code': '代码1'}, {'sector_name': '板块A', 'stock_code': '代码2'}, ... ]
         """
         query = """
-        SELECT sector_name, stock_code,stock_name 
-        FROM stock_sector_mapping 
+        SELECT sector_name, stock_code,stock_name
+        FROM stock_sector_mapping
         ORDER BY sector_name
         """
-        
+
         return self.execute_query(query)
+
+    # ── Chat Session / Message CRUD ──────────────────────────────────────
+
+    def create_chat_session(self, session_id: str, user_id: int, title: str = '新对话'):
+        self.execute_update(
+            "INSERT INTO chat_sessions (id, user_id, title) VALUES (%s, %s, %s)",
+            (session_id, user_id, title)
+        )
+
+    def get_chat_sessions(self, user_id: int) -> List[Dict]:
+        rows = self.execute_query(
+            "SELECT id, title, created_at, updated_at FROM chat_sessions WHERE user_id = %s ORDER BY updated_at DESC",
+            (user_id,)
+        ) or []
+        for r in rows:
+            for k in ('created_at', 'updated_at'):
+                if r.get(k):
+                    r[k] = r[k].strftime('%Y-%m-%d %H:%M:%S')
+        return rows
+
+    def get_chat_session(self, session_id: str, user_id: int) -> Dict:
+        return self.execute_query(
+            "SELECT * FROM chat_sessions WHERE id = %s AND user_id = %s",
+            (session_id, user_id),
+            fetch_one=True
+        )
+
+    def save_chat_message(self, session_id: str, role: str, content: str):
+        self.execute_update(
+            "INSERT INTO chat_messages (session_id, role, content) VALUES (%s, %s, %s)",
+            (session_id, role, content)
+        )
+        self.execute_update(
+            "UPDATE chat_sessions SET updated_at = NOW() WHERE id = %s",
+            (session_id,)
+        )
+
+    def get_chat_messages(self, session_id: str) -> List[Dict]:
+        return self.execute_query(
+            "SELECT role, content FROM chat_messages WHERE session_id = %s ORDER BY created_at",
+            (session_id,)
+        ) or []
+
+    def update_session_title(self, session_id: str, title: str):
+        self.execute_update(
+            "UPDATE chat_sessions SET title = %s WHERE id = %s",
+            (title, session_id)
+        )
+
+    def delete_chat_session(self, session_id: str, user_id: int):
+        self.execute_update("DELETE FROM chat_messages WHERE session_id = %s", (session_id,))
+        self.execute_update(
+            "DELETE FROM chat_sessions WHERE id = %s AND user_id = %s",
+            (session_id, user_id)
+        )

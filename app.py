@@ -105,21 +105,22 @@ def get_user_by_username(username):
         return None
 
 def token_required(f):
-    """JWT Token validation decorator"""
+    """JWT Token validation decorator — 解析后将 user_id 写入 g.user_id"""
     @wraps(f)
     def decorated(*args, **kwargs):
         token = request.headers.get('x-access-token')
-        
+
         if not token:
             return jsonify({'msg': 'Token is missing!'}), 401
-        
+
         try:
-            jwt.decode(token, app.config['SECRET_KEY'], algorithms=["HS256"])
+            data = jwt.decode(token, app.config['SECRET_KEY'], algorithms=["HS256"])
+            g.user_id = data['user_id']
         except jwt.ExpiredSignatureError:
             return jsonify({'msg': 'Token has expired!'}), 401
         except jwt.InvalidTokenError:
             return jsonify({'msg': 'Token is invalid!'}), 401
-            
+
         return f(*args, **kwargs)
     return decorated
 
@@ -496,6 +497,25 @@ def notify_analysis_complete():
 
 # ===== Chat Agent API =====
 
+@app.route('/api/chat/sessions', methods=['GET'])
+@token_required
+def list_chat_sessions():
+    """返回当前用户的所有对话列表"""
+    sessions = db.get_chat_sessions(g.user_id)
+    return jsonify(sessions), 200
+
+
+@app.route('/api/chat/sessions/<session_id>/messages', methods=['GET'])
+@token_required
+def get_session_messages(session_id):
+    """返回指定 session 的完整消息历史"""
+    session = db.get_chat_session(session_id, g.user_id)
+    if not session:
+        return jsonify({'msg': 'Not found'}), 404
+    messages = db.get_chat_messages(session_id)
+    return jsonify(messages), 200
+
+
 @app.route('/api/chat', methods=['POST'])
 @token_required
 def chat():
@@ -511,9 +531,10 @@ def chat():
     message = data['message'].strip()
     session_id = data.get('session_id')
     model = data.get('model', 'doubao')
+    user_id = g.user_id
 
     def generate():
-        for chunk in chat_stream(message, session_id, model, db):
+        for chunk in chat_stream(message, session_id, model, db, user_id):
             yield f"data: {_json.dumps(chunk, ensure_ascii=False)}\n\n"
 
     return Response(
@@ -529,11 +550,12 @@ def chat():
 @app.route('/api/chat/session', methods=['DELETE'])
 @token_required
 def clear_chat_session():
-    """清除指定 session 的对话历史"""
+    """删除指定 session（含消息记录）"""
     from src.agents.chat.agent import clear_session
     session_id = request.args.get('session_id')
     if session_id:
         clear_session(session_id)
+        db.delete_chat_session(session_id, g.user_id)
     return jsonify({'msg': 'ok'}), 200
 
 

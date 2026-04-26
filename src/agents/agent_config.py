@@ -64,7 +64,17 @@ def get_deepseek_llm():
             model="deepseek-chat",
             temperature=0.5,
             openai_api_key="sk-33e626db43a848a396fdceaa0cfce9c9",
-            openai_api_base="https://api.deepseek.com", # DeepSeek 官方接口地址
+            openai_api_base="https://api.deepseek.com",
+        )
+
+def get_deepseek_llm_no_thinking():
+    """关闭思考模式，用于多轮工具调用"""
+    return ChatOpenAI(
+            model="deepseek-v4-flash",
+            temperature=0.5,
+            openai_api_key="sk-33e626db43a848a396fdceaa0cfce9c9",
+            openai_api_base="https://api.deepseek.com",
+            model_kwargs={"extra_body": {"thinking": {"type": "disabled"}}},
         )
 def get_doubao_llm():
     return ChatOpenAI(
@@ -72,7 +82,16 @@ def get_doubao_llm():
             temperature=0.5,
             openai_api_key="8b63344a-cbcc-43a5-b4d1-828f5948f195",
             openai_api_base="https://ark.cn-beijing.volces.com/api/v3",
- #  官方接口地址
+        )
+
+def get_doubao_llm_no_thinking():
+    """思考模型关闭 thinking，用于多轮工具调用，避免 reasoning_content 回传报错"""
+    return ChatOpenAI(
+            model="doubao-seed-2-0-pro-260215",
+            temperature=0.5,
+            openai_api_key="8b63344a-cbcc-43a5-b4d1-828f5948f195",
+            openai_api_base="https://ark.cn-beijing.volces.com/api/v3",
+            model_kwargs={"extra_body": {"thinking": {"type": "disabled"}}},
         )
 def get_llm_by_provider(provider: str):
     """

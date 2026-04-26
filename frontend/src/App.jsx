@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard'
 import StockManagement from './pages/StockManagement'
 import AiAnalysisDashboard from './pages/AiAnalysisDashboard'
 import BlogSources from './pages/BlogSources'
+import ChatPage from './pages/ChatPage'
 import { Layout, Menu, theme, Grid, Drawer, Button } from 'antd'
 import {
   DashboardOutlined,
@@ -14,6 +15,7 @@ import {
   BulbOutlined,
   ReadOutlined,
   MenuOutlined,
+  MessageOutlined,
 } from '@ant-design/icons'
 
 const { Header, Content, Footer, Sider } = Layout
@@ -36,6 +38,7 @@ const NavMenu = ({ onClick }) => {
     if (path.startsWith('/stocks')) return ['2']
     if (path.startsWith('/ai-analysis')) return ['3']
     if (path.startsWith('/blog-sources')) return ['4']
+    if (path.startsWith('/chat')) return ['5']
     return ['1']
   }
 
@@ -58,7 +61,10 @@ const NavMenu = ({ onClick }) => {
       <Menu.Item key="4" icon={<ReadOutlined />}>
         <Link to="/blog-sources">博主监控</Link>
       </Menu.Item>
-      <Menu.Item key="5" icon={<LogoutOutlined />} onClick={handleLogout}>
+      <Menu.Item key="5" icon={<MessageOutlined />}>
+        <Link to="/chat">AI 助手</Link>
+      </Menu.Item>
+      <Menu.Item key="logout" icon={<LogoutOutlined />} onClick={handleLogout}>
         退出登录
       </Menu.Item>
     </Menu>
@@ -109,6 +115,7 @@ const MainLayout = () => {
               <Route path="/stocks" element={<StockManagement />} />
               <Route path="/ai-analysis" element={<AiAnalysisDashboard />} />
               <Route path="/blog-sources" element={<BlogSources />} />
+              <Route path="/chat" element={<ChatPage />} />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
           </div>
