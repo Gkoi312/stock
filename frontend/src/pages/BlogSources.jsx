@@ -4,6 +4,7 @@ import {
   Popconfirm, Switch, message, Typography, Tabs, Tag, Grid
 } from 'antd'
 import { PlusOutlined, EditOutlined, DeleteOutlined, ReadOutlined } from '@ant-design/icons'
+import ReactMarkdown from 'react-markdown'
 import {
   getBlogSources, addBlogSource, updateBlogSource,
   deleteBlogSource, getBlogPosts
@@ -323,13 +324,30 @@ const BlogSources = () => {
                       background: '#f0f8ff',
                       borderRadius: 8,
                       border: '1px solid #bae0ff',
-                      whiteSpace: 'pre-wrap',
                       lineHeight: 1.8,
                       fontSize: 14,
                       color: '#333',
                       maxHeight: screens.md ? 'none' : '40vh',
                     }}>
-                      {selectedPost.ai_content}
+                      <ReactMarkdown
+                        components={{
+                          h1: ({ children }) => <h1 style={{ fontSize: 18, margin: '12px 0 6px' }}>{children}</h1>,
+                          h2: ({ children }) => <h2 style={{ fontSize: 16, margin: '10px 0 4px' }}>{children}</h2>,
+                          h3: ({ children }) => <h3 style={{ fontSize: 14, margin: '8px 0 4px' }}>{children}</h3>,
+                          p: ({ children }) => <p style={{ margin: '4px 0' }}>{children}</p>,
+                          strong: ({ children }) => <strong style={{ color: '#1677ff' }}>{children}</strong>,
+                          table: ({ children }) => <table style={{ borderCollapse: 'collapse', width: '100%', margin: '8px 0' }}>{children}</table>,
+                          th: ({ children }) => <th style={{ border: '1px solid #bae0ff', padding: '4px 8px', background: '#e6f4ff' }}>{children}</th>,
+                          td: ({ children }) => <td style={{ border: '1px solid #bae0ff', padding: '4px 8px' }}>{children}</td>,
+                          ul: ({ children }) => <ul style={{ paddingLeft: 20, margin: '4px 0' }}>{children}</ul>,
+                          ol: ({ children }) => <ol style={{ paddingLeft: 20, margin: '4px 0' }}>{children}</ol>,
+                          li: ({ children }) => <li style={{ margin: '2px 0' }}>{children}</li>,
+                          code: ({ children }) => <code style={{ background: '#e6f4ff', padding: '1px 4px', borderRadius: 3, fontSize: 12 }}>{children}</code>,
+                          hr: () => <hr style={{ border: 'none', borderTop: '1px solid #bae0ff', margin: '10px 0' }} />,
+                        }}
+                      >
+                        {selectedPost.ai_content}
+                      </ReactMarkdown>
                     </div>
                   )
                   : <Tag color="orange">待分析</Tag>

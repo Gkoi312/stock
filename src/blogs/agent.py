@@ -51,6 +51,8 @@ def analyze_batch(posts: List[Dict], llm=None) -> List[Dict]:
 
 def build_email_html(analyzed_posts: List[Dict]) -> str:
     """将分析结果组装成邮件 HTML 正文。"""
+    import markdown as _md
+
     if not analyzed_posts:
         return "<p>本次无新内容更新。</p>"
 
@@ -67,7 +69,7 @@ def build_email_html(analyzed_posts: List[Dict]) -> str:
     for blogger, posts in grouped.items():
         html_parts.append(f'<h3 style="color:#34495e;">🧑‍💼 {blogger}</h3>')
         for post in posts:
-            ai = post.get("ai_content", "").replace("\n", "<br/>")
+            ai = _md.markdown(post.get("ai_content", ""), extensions=["extra", "nl2br"])
             original = post.get("content", "")[:200].replace("\n", " ")
             post_date = post.get("post_date")
             if post_date:
@@ -83,8 +85,9 @@ def build_email_html(analyzed_posts: List[Dict]) -> str:
             <div style="border:1px solid #ddd;border-radius:8px;padding:15px;margin:10px 0;">
                 <p style="color:#aaa;font-size:11px;margin:0 0 6px 0;">🕐 发布时间：{date_str}</p>
                 <p style="color:#888;font-size:12px;margin:0 0 8px 0;">原文摘要：{original}...</p>
-                <div style="background:#f0f8ff;padding:12px;border-radius:6px;">
-                    <strong>📊 AI 操作指南：</strong><br/>{ai}
+                <div style="background:#f0f8ff;padding:12px;border-radius:6px;line-height:1.7;">
+                    <strong>📊 AI 操作指南：</strong>
+                    <div style="margin-top:8px;">{ai}</div>
                 </div>
             </div>
             """)
