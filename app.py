@@ -15,7 +15,7 @@ import os
 import datetime
 import jwt
 from functools import wraps
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, g
 from flask_cors import CORS
 from flask_bcrypt import Bcrypt
 from flask_socketio import SocketIO
@@ -26,6 +26,8 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 # Import from src and config directories
 from src.database import MySQLDatabase
+from src.db.engine import init_engine
+from src.application.stock_application import stock_app
 from src.scheduler import QuantScheduler
 #from config.mysql_config import MYSQL_CONFIG
 #from config.email_config import get_qq_email_config
@@ -55,6 +57,7 @@ db = None
 quant_scheduler = None
 try:
     db = MySQLDatabase(MYSQL_CONFIG)
+    init_engine(MYSQL_CONFIG)
     logger.info("Database connection pool initialized successfully.")
 except Exception as e:
     logger.error(f"Database connection failed: {e}", exc_info=True)
@@ -338,31 +341,26 @@ def delete_stock(stock_code):
     else:
         return jsonify({"msg": message}), 404
 
+@app.route('/api/sectors', methods=['GET'])
+@token_required
+def get_all_sectors():
+    return jsonify(stock_app.query_all_sectors()), 200
+
+
 @app.route('/api/stocks/<string:stock_code>/sector', methods=['PUT'])
 @token_required
 def update_stock_sector(stock_code):
-    """Update sector name for a stock"""
-    data = request.get_json()
-    if not data:
-        return jsonify({"msg": "请求体不能为空"}), 400
-    sector_name = (data.get('sector_name') or '').strip()
-
-    import json as _json, os as _os
-    codes_path = _os.path.join(_os.path.dirname(__file__), 'src', 'data', 'industry_codes.json')
-    try:
-        with open(codes_path, encoding='utf-8') as f:
-            industry_map = _json.load(f)
-        sector_code = industry_map.get(sector_name, '')
-    except Exception:
-        sector_code = ''
-
+    data = request.get_json() or {}
+    items = data.get('sector_names') or []
     stocks = db.execute_query("SELECT stock_name FROM monitored_stocks WHERE stock_code = %s", (stock_code,))
     stock_name = stocks[0]['stock_name'] if stocks else ''
-
-    success = db.update_stock_sector(stock_code, stock_name, sector_name, sector_code)
-    if success:
+    try:
+        stock_app.update_stock_sectors(stock_code, stock_name, items)
         return jsonify({"msg": "板块更新成功"}), 200
-    return jsonify({"msg": "板块更新失败"}), 500
+    except Exception as e:
+        logger.error(f"板块更新失败 [{stock_code}]: {e}")
+        return jsonify({"msg": "板块更新失败"}), 500
+
 
 @app.route('/api/analysis/latest', methods=['GET'])
 @token_required
@@ -490,8 +488,83 @@ def notify_analysis_complete():
         logger.error(f"push failed 推送失败:{e}")
         import traceback
         logger.error(traceback.format_exc())
-
         return jsonify({"msg":"Push failed"}),500
+
+
+@app.route('/api/internal/alert', methods=['POST'])
+def internal_alert():
+    """通用告警接口：接收各服务的告警通知并发送邮件"""
+    import smtplib
+    from email.mime.multipart import MIMEMultipart
+    from email.mime.text import MIMEText
+    from datetime import datetime
+
+    data = request.get_json(silent=True) or {}
+    service = data.get("service", "未知服务")
+    content = data.get("content", "")
+
+    if not content:
+        return jsonify({"msg": "content required"}), 400
+
+    html = f"""
+    <html><body style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:20px;">
+    <h2 style="color:#c0392b;">⚠️ 系统告警</h2><hr/>
+    <p><strong>来源服务：</strong>{service}</p>
+    <p><strong>告警时间：</strong>{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}</p>
+    <hr/>
+    <pre style="background:#f8f8f8;padding:12px;border-radius:4px;white-space:pre-wrap;">{content}</pre>
+    </body></html>
+    """
+    cfg = EMAIL_CONFIG
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = f"⚠️ [{service}] 告警通知"
+    msg["From"] = cfg["from_addr"]
+    msg["To"] = cfg["to_addr"]
+    msg.attach(MIMEText(html, "html", "utf-8"))
+    try:
+        with smtplib.SMTP_SSL(cfg["smtp_server"], cfg["smtp_port"]) as server:
+            server.login(cfg["from_addr"], cfg["password"])
+            to_list = [a.strip() for a in cfg["to_addr"].split(",")]
+            server.sendmail(cfg["from_addr"], to_list, msg.as_string())
+        logger.info(f"告警邮件已发送：{service}")
+        return jsonify({"msg": "ok"}), 200
+    except Exception as e:
+        logger.error(f"告警邮件发送失败: {e}")
+        return jsonify({"msg": str(e)}), 500
+
+
+@app.route('/api/internal/blog-done', methods=['POST'])
+def blog_done():
+    """接收 blog_server 的分析完成通知，发送摘要邮件"""
+    import smtplib
+    from email.mime.multipart import MIMEMultipart
+    from email.mime.text import MIMEText
+    from datetime import datetime
+
+    data = request.get_json(silent=True) or {}
+    html = data.get("html", "")
+    post_count = data.get("post_count", 0)
+
+    if not html:
+        return jsonify({"msg": "no content"}), 400
+
+    cfg = EMAIL_CONFIG
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = f"📰 金融博主操作指南 - {datetime.now().strftime('%Y-%m-%d %H:%M')}"
+    msg["From"] = cfg["from_addr"]
+    msg["To"] = cfg["to_addr"]
+    msg.attach(MIMEText(html, "html", "utf-8"))
+
+    try:
+        with smtplib.SMTP_SSL(cfg["smtp_server"], cfg["smtp_port"]) as server:
+            server.login(cfg["from_addr"], cfg["password"])
+            to_list = [a.strip() for a in cfg["to_addr"].split(",")]
+            server.sendmail(cfg["from_addr"], to_list, msg.as_string())
+        logger.info(f"博主摘要邮件发送成功（{post_count} 篇）")
+        return jsonify({"msg": "ok"}), 200
+    except Exception as e:
+        logger.error(f"博主摘要邮件发送失败: {e}")
+        return jsonify({"msg": str(e)}), 500
 
 
 
@@ -612,9 +685,5 @@ def get_blog_posts():
 if __name__ == '__main__':
     import threading
     logger.info("Starting Flask server...")
-    if db:
-        blog_scheduler = BlogScheduler(db, EMAIL_CONFIG)
-        blog_thread = threading.Thread(target=blog_scheduler.start, daemon=True)
-        blog_thread.start()
-        logger.info("BlogScheduler 后台线程已启动")
+    # 博主分析服务已独立为 blog_server.py，不在此启动
     socketio.run(app, host='0.0.0.0', port=5000, debug=False, allow_unsafe_werkzeug=True)

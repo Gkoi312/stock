@@ -44,7 +44,8 @@ export const loginUser = (username, password) => api.post('/login', { username, 
 export const getMonitoredStocks = () => api.get('/stocks')
 export const addMonitoredStock = (stockCode, stockName) => api.post('/stocks', { stock_code: stockCode, stock_name: stockName })
 export const deleteMonitoredStock = (stockCode) => api.delete(`/stocks/${stockCode}`)
-export const updateStockSector = (stockCode, sectorName) => api.put(`/stocks/${stockCode}/sector`, { sector_name: sectorName })
+export const getAllSectors = () => api.get('/sectors')
+export const updateStockSector = (stockCode, sectorNames) => api.put(`/stocks/${stockCode}/sector`, { sector_names: sectorNames })
 export const getLatestAnalysis = () => api.get('/analysis/latest')
 export const getStockDailyAnalysis = (stockCode, days = 5) =>
   api.get(`/stocks/${stockCode}/daily-analysis`, { params: { days } })

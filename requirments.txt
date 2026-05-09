@@ -1,4 +1,5 @@
 mysql-connector-python
+SQLAlchemy>=2.0
 pandas
 requests
 matplotlib

@@ -4,6 +4,7 @@
 由于微博API申请困难且功能受限，采用多源数据聚合的方式
 """
 
+import logging
 import requests
 import json
 import time
@@ -13,6 +14,8 @@ from typing import List, Dict, Optional
 import re
 from bs4 import BeautifulSoup
 import pandas as pd
+
+logger = logging.getLogger(__name__)
 
 
 class ChineseFinanceDataAggregator:
@@ -253,6 +256,62 @@ class ChineseFinanceDataAggregator:
         confidence_level = '高' if confidence > 0.7 else '中' if confidence > 0.3 else '低'
         
         return f"市场情绪: {description} (评分: {score:.2f}, 置信度: {confidence_level})"
+
+
+def get_market_breadth_data() -> str:
+    """
+    获取A股大盘市场情绪数据：涨跌家数 + 三大指数 + 北向资金。
+    返回格式化文本，供 LLM 分析大盘情绪。失败时返回空字符串。
+    """
+    try:
+        import akshare as ak
+        lines = [f"【大盘快照 {datetime.now().strftime('%Y-%m-%d %H:%M')}】"]
+
+        # 1. 全量A股涨跌家数统计
+        try:
+            df = ak.stock_zh_a_spot_em()
+            if not df.empty and '涨跌幅' in df.columns:
+                pct = df['涨跌幅'].dropna()
+                up        = int((pct > 0).sum())
+                down      = int((pct < 0).sum())
+                flat      = int((pct == 0).sum())
+                limit_up  = int((pct >= 9.9).sum())
+                limit_down = int((pct <= -9.9).sum())
+                lines.append(f"涨/跌/平: {up} / {down} / {flat}   涨停: {limit_up}   跌停: {limit_down}")
+        except Exception as e:
+            logger.warning(f"涨跌家数获取失败: {e}")
+
+        # 2. 三大指数（上证、深证、创业板）
+        index_list = [("000001", "上证指数"), ("399001", "深证成指"), ("399006", "创业板指")]
+        for code, name in index_list:
+            try:
+                df_idx = ak.stock_zh_index_spot_em(symbol=code)
+                if df_idx is not None and not df_idx.empty:
+                    row = df_idx.iloc[0]
+                    price = float(row.get('最新价', row.get('收盘', 0)) or 0)
+                    chg   = float(row.get('涨跌幅', 0) or 0)
+                    lines.append(f"{name}: {price:.2f} ({chg:+.2f}%)")
+            except Exception:
+                pass
+
+        # 3. 北向资金（沪深港通）
+        try:
+            df_hsgt = ak.stock_hsgt_hist_em(symbol="北向资金")
+            if not df_hsgt.empty:
+                latest = df_hsgt.iloc[-1]
+                for col in ['当日净买额', '净买额', '当日成交净买额']:
+                    if col in latest.index and latest[col] is not None:
+                        net = float(latest[col])
+                        lines.append(f"北向资金净流入: {net / 1e8:+.2f}亿")
+                        break
+        except Exception as e:
+            logger.warning(f"北向资金获取失败: {e}")
+
+        return "\n".join(lines) if len(lines) > 1 else ""
+
+    except Exception as e:
+        logger.warning(f"大盘数据整体获取失败: {e}")
+        return ""
 
 
 def get_chinese_social_sentiment(ticker: str, curr_date: str) -> str:

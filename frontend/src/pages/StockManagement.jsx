@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react'
-import { Table, Button, Space, Form, Input, Popconfirm, message, Typography, Card, Grid, Tag, Modal } from 'antd'
+import { Table, Button, Space, Form, Input, Popconfirm, message, Typography, Card, Grid, Tag, Modal, Select, Divider } from 'antd'
 import { PlusOutlined, DeleteOutlined, ExclamationCircleOutlined, EditOutlined, SearchOutlined } from '@ant-design/icons'
-import { getMonitoredStocks, addMonitoredStock, deleteMonitoredStock, updateStockSector } from '../services/api'
+import { getMonitoredStocks, addMonitoredStock, deleteMonitoredStock, updateStockSector, getAllSectors } from '../services/api'
 
 const { Title } = Typography
 const { useBreakpoint } = Grid
@@ -23,8 +23,11 @@ const StockManagement = () => {
 
   // 编辑板块弹窗状态
   const [sectorModal, setSectorModal] = useState({ open: false, record: null })
-  const [sectorInput, setSectorInput] = useState('')
+  const [selectedSectors, setSelectedSectors] = useState([])
+  const [sectorOptions, setSectorOptions] = useState([])
   const [sectorLoading, setSectorLoading] = useState(false)
+  const [newSectorName, setNewSectorName] = useState('')
+  const [sectorSearch, setSectorSearch] = useState('')
 
   useEffect(() => {
     fetchStocks()
@@ -69,24 +72,63 @@ const StockManagement = () => {
     }
   }
 
-  const openSectorModal = (record) => {
+  const openSectorModal = async (record) => {
     setSectorModal({ open: true, record })
-    setSectorInput(record.sector_names || '')
+    // 预选当前已有板块
+    const current = record.sector_names
+      ? record.sector_names.split(',').map(s => s.trim()).filter(Boolean)
+      : []
+    setSelectedSectors(current)
+    // 拉取全量板块列表，value 用 sector_num，label 显示 sector_name
+    try {
+      const res = await getAllSectors()
+      const opts = res.data.map(s => ({ label: s.sector_name, value: s.sector_num, name: s.sector_name }))
+      setSectorOptions(opts)
+      // 预选：把当前 sector_name 换成对应的 sector_num
+      const nameToNum = Object.fromEntries(opts.map(o => [o.name, o.value]))
+      const currentNums = current.map(n => nameToNum[n]).filter(Boolean)
+      setSelectedSectors(currentNums)
+    } catch {
+      message.error('获取板块列表失败')
+    }
   }
 
   const onSectorSave = async () => {
     if (!sectorModal.record) return
     setSectorLoading(true)
     try {
-      await updateStockSector(sectorModal.record.stock_code, sectorInput.trim())
+      // 把选中的 num 映射成 [{sector_num, sector_name}] 发给后端
+      const numToOption = Object.fromEntries(sectorOptions.map(o => [o.value, o]))
+      const payload = selectedSectors.map(num => ({
+        sector_num: num,
+        sector_name: numToOption[num]?.name ?? String(num),
+      }))
+      await updateStockSector(sectorModal.record.stock_code, payload)
       message.success('板块更新成功')
       setSectorModal({ open: false, record: null })
+      setSectorSearch('')
       fetchStocks()
     } catch (error) {
       message.error(error.response?.data?.msg || '板块更新失败')
     } finally {
       setSectorLoading(false)
     }
+  }
+
+  const handleAddNewSector = () => {
+    const name = newSectorName.trim()
+    if (!name) return
+    // 新板块用临时负数 ID 作为 value，后端按 sector_name 处理
+    const tempId = -(Date.now())
+    if (!sectorOptions.find(o => o.name === name)) {
+      setSectorOptions(prev => [...prev, { label: name, value: tempId, name }])
+    }
+    const existOpt = sectorOptions.find(o => o.name === name)
+    const id = existOpt ? existOpt.value : tempId
+    if (!selectedSectors.includes(id)) {
+      setSelectedSectors(prev => [...prev, id])
+    }
+    setNewSectorName('')
   }
 
   const columns = [
@@ -225,16 +267,60 @@ const StockManagement = () => {
         title={`编辑板块 — ${sectorModal.record?.stock_name || ''} (${sectorModal.record?.stock_code || ''})`}
         open={sectorModal.open}
         onOk={onSectorSave}
-        onCancel={() => setSectorModal({ open: false, record: null })}
+        onCancel={() => { setSectorModal({ open: false, record: null }); setSectorSearch('') }}
         confirmLoading={sectorLoading}
         okText="保存"
         cancelText="取消"
       >
-        <Input
-          placeholder="输入板块名称，如：银行、新能源、半导体"
-          value={sectorInput}
-          onChange={e => setSectorInput(e.target.value)}
-          onPressEnter={onSectorSave}
+        <Select
+          mode="multiple"
+          allowClear
+          style={{ width: '100%' }}
+          placeholder="请选择板块"
+          value={selectedSectors}
+          onChange={setSelectedSectors}
+          options={sectorOptions.filter(o =>
+            o.label.toLowerCase().includes(sectorSearch.toLowerCase())
+          )}
+          dropdownRender={(menu) => (
+            <>
+              <div style={{ padding: '6px 8px' }}>
+                <Input
+                  prefix={<SearchOutlined style={{ color: '#bbb' }} />}
+                  placeholder="搜索板块"
+                  value={sectorSearch}
+                  onChange={e => setSectorSearch(e.target.value)}
+                  allowClear
+                  onMouseDown={e => e.stopPropagation()}
+                  onKeyDown={e => e.stopPropagation()}
+                />
+              </div>
+              <Divider style={{ margin: '4px 0' }} />
+              {menu}
+              <Divider style={{ margin: '4px 0' }} />
+              <div style={{ padding: '4px 8px', display: 'flex', gap: 6, alignItems: 'center' }}>
+                <Input
+                  size="small"
+                  placeholder="没有合适板块？输入新板块名"
+                  value={newSectorName}
+                  onChange={e => setNewSectorName(e.target.value)}
+                  onPressEnter={handleAddNewSector}
+                  onMouseDown={e => e.stopPropagation()}
+                  onKeyDown={e => e.stopPropagation()}
+                  style={{ flex: 1 }}
+                />
+                <Button
+                  size="small"
+                  type="link"
+                  icon={<PlusOutlined />}
+                  onClick={handleAddNewSector}
+                  disabled={!newSectorName.trim()}
+                >
+                  添加
+                </Button>
+              </div>
+            </>
+          )}
         />
       </Modal>
     </div>

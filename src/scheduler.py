@@ -339,7 +339,7 @@ class QuantScheduler:
         morning_start  = datetime.strptime("09:25", "%H:%M").time()
         morning_end    = datetime.strptime("11:35", "%H:%M").time()
         afternoon_start = datetime.strptime("12:55", "%H:%M").time()
-        afternoon_end  = datetime.strptime("15:05", "%H:%M").time()
+        afternoon_end  = datetime.strptime("15:30", "%H:%M").time()
         return (morning_start <= current_time <= morning_end) or (afternoon_start <= current_time <= afternoon_end)
 
     def _scheduled_task(self):

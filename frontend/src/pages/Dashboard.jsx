@@ -337,7 +337,7 @@ const Dashboard = () => {
           </Space>
         )
       },
-      sorter: (a, b) => a.signall.localeCompare(b.signall),
+      sorter: (a, b) => (a.signall || '').localeCompare(b.signall || ''),
     },
     {
       title: '风险等级',
@@ -351,7 +351,7 @@ const Dashboard = () => {
         else if (level === '低') color = 'green'
         return <Tag color={color}>{level}</Tag>
       },
-      sorter: (a, b) => a.risk_level.localeCompare(b.risk_level),
+      sorter: (a, b) => (a.risk_level || '').localeCompare(b.risk_level || ''),
     },
     {
       title: '更新时间',
