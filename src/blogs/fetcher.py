@@ -1,7 +1,9 @@
 # src/blogs/fetcher.py
 # RSSHub HTTP 拉取 + XML 解析 + 去重逻辑
 import logging
+import random
 import re
+import threading
 import time
 from datetime import datetime
 from typing import List, Dict
@@ -130,6 +132,9 @@ def fetch_feed(url: str, timeout: int = 10, max_retries: int = 2) -> List[Dict]:
 
 DOUYIN_API_URL = "http://8.130.20.115:8788/douyin"
 
+# 限制并发：同时只允许 1 个抖音请求，避免触发风控
+_douyin_semaphore = threading.Semaphore(1)
+
 
 def fetch_douyin(source: Dict) -> List[Dict]:
     """
@@ -140,22 +145,24 @@ def fetch_douyin(source: Dict) -> List[Dict]:
     url  = source["url"]
     name = source["name"]
 
-    logger.info(f"▶️ 抖音博主[{name}] 开始拉取...")
-    try:
-        resp = requests.post(
-            DOUYIN_API_URL,
-            json={"url": url, "name": name},
-            timeout=300,
-        )
-        resp.raise_for_status()
-    except requests.exceptions.ConnectionError:
-        raise RuntimeError(f"douyin-downloader 服务未启动，请先运行 server.py（{DOUYIN_API_URL}）")
-    except requests.exceptions.Timeout:
-        raise RuntimeError(f"抖音拉取超时（300s）[{name}]")
-    except requests.exceptions.HTTPError as e:
-        raise RuntimeError(f"douyin-downloader 服务异常[{name}]: {e}")
+    with _douyin_semaphore:
+        time.sleep(random.uniform(5, 15))  # 拿到锁后随机等待，模拟人工间隔
+        logger.info(f"▶️ 抖音博主[{name}] 开始拉取...")
+        try:
+            resp = requests.post(
+                DOUYIN_API_URL,
+                json={"url": url, "name": name},
+                timeout=300,
+            )
+            resp.raise_for_status()
+        except requests.exceptions.ConnectionError:
+            raise RuntimeError(f"douyin-downloader 服务未启动，请先运行 server.py（{DOUYIN_API_URL}）")
+        except requests.exceptions.Timeout:
+            raise RuntimeError(f"抖音拉取超时（300s）[{name}]")
+        except requests.exceptions.HTTPError as e:
+            raise RuntimeError(f"douyin-downloader 服务异常[{name}]: {e}")
 
-    raw: List[Dict] = resp.json()
+        raw: List[Dict] = resp.json()
 
     posts = []
     for item in raw:
