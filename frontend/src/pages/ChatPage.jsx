@@ -11,8 +11,8 @@ const { Title, Text } = Typography
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'
 
 const MODEL_OPTIONS = [
-  { value: 'doubao', label: '豆包 (Doubao)' },
   { value: 'deepseek', label: 'DeepSeek' },
+  { value: 'deepseek-v4', label: 'DeepSeek V4' },
 ]
 
 // ── 思考过程折叠块 ───────────────────────────────────────────────
@@ -118,7 +118,7 @@ const MessageBubble = ({ msg }) => {
 const ChatPage = () => {
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
-  const [model, setModel] = useState('doubao')
+  const [model, setModel] = useState('deepseek')
   const [streaming, setStreaming] = useState(false)
 
   // session 状态

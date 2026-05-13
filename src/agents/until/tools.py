@@ -3,6 +3,8 @@ import logging
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, Field
 
+from src.infrastructure.search.factory import get_search_client
+
 logger = logging.getLogger(__name__)
 
 
@@ -21,6 +23,10 @@ class SectorNameInput(BaseModel):
 
 class EmptyInput(BaseModel):
     pass
+
+
+class SearchQueryInput(BaseModel):
+    query: str = Field(description="搜索关键词，如 '贵州茅台 最新消息'、'新能源板块政策'、'A股市场情绪'")
 
 
 def _fmt_analysis_row(row: dict) -> str:
@@ -132,6 +138,14 @@ def create_tools(db):
             logger.error(f"get_stock_indicators_history 失败: {e}")
             return f"查询失败: {e}"
 
+    def search_financial_news(query: str) -> str:
+        """联网搜索最新金融资讯、行业政策、个股新闻、市场动态等实时信息。"""
+        try:
+            return get_search_client().search_text(query)
+        except Exception as e:
+            logger.error(f"search_financial_news 失败: {e}")
+            return f"搜索失败: {e}"
+
     return [
         StructuredTool.from_function(
             func=get_stock_analysis,
@@ -160,4 +174,23 @@ def create_tools(db):
             ),
             args_schema=StockIndicatorsInput,
         ),
+        StructuredTool.from_function(
+            func=search_financial_news,
+            name="search_financial_news",
+            description=(
+                "联网搜索最新金融资讯、行业政策、个股新闻、市场动态等实时信息。"
+                "适合查询近期发生的事件、政策变动、公司公告等本地数据库没有的内容。"
+            ),
+            args_schema=SearchQueryInput,
+        ),
+        *_load_mcp_tools(),
     ]
+
+
+def _load_mcp_tools() -> list:
+    try:
+        from src.infrastructure.mcp.client import get_mcp_tools
+        return get_mcp_tools()
+    except Exception as e:
+        logger.warning(f"MCP 工具加载跳过: {e}")
+        return []

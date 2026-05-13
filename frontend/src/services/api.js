@@ -49,6 +49,8 @@ export const updateStockSector = (stockCode, sectorNames) => api.put(`/stocks/${
 export const getLatestAnalysis = () => api.get('/analysis/latest')
 export const getStockDailyAnalysis = (stockCode, days = 5) =>
   api.get(`/stocks/${stockCode}/daily-analysis`, { params: { days } })
+export const getStockKline = (stockCode, days = 90) =>
+  api.get(`/stocks/${stockCode}/kline`, { params: { days } })
 export const getAiAnalysis = async () => {
   try {
     const response = await api.get('/analysis/ai');

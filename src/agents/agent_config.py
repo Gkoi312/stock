@@ -67,6 +67,23 @@ def get_deepseek_llm():
             openai_api_base="https://api.deepseek.com",
         )
 
+def get_deepseek_v4_llm():
+    return ChatOpenAI(
+            model="deepseek-v4-pro",
+            temperature=0.5,
+            openai_api_key="sk-33e626db43a848a396fdceaa0cfce9c9",
+            openai_api_base="https://api.deepseek.com",
+        )
+
+def get_deepseek_v4_llm_no_thinking():
+    return ChatOpenAI(
+            model="deepseek-v4-flash",
+            temperature=0.5,
+            openai_api_key="sk-33e626db43a848a396fdceaa0cfce9c9",
+            openai_api_base="https://api.deepseek.com",
+            model_kwargs={"extra_body": {"thinking": {"type": "disabled"}}},
+        )
+
 def get_deepseek_llm_no_thinking():
     """关闭思考模式，用于多轮工具调用"""
     return ChatOpenAI(

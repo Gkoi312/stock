@@ -1,11 +1,12 @@
 
-cd workspace/douyin-downloader
+cd ～/workspace/douyin-downloader
 pm2 start douyinServer.py
 
-cd workspace/quanlai
+cd ～/workspace/quanlai
 pm2 start app.py
 pm2 start quant_server.py
+pm2 start blog_server.py
+pm2 start --name "akshare-mcp" --interpreter none -- uvx akshare-one-mcp --streamable-http --port 8082
 
-
-cd workspace/quanlai/frontend/
+cd ～/workspace/quanlai/frontend/
 pm2 serve dist 5173 --name "frontend" --spa

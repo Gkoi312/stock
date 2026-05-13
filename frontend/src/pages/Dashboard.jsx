@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react'
 import { Table, Tag, Space, message, Typography, Input, Button, Modal, Form, Popconfirm, Grid, Spin, Tooltip } from 'antd'
-import { PlusOutlined, DeleteOutlined, SearchOutlined, HistoryOutlined } from '@ant-design/icons'
+import { PlusOutlined, DeleteOutlined, SearchOutlined, HistoryOutlined, LineChartOutlined } from '@ant-design/icons'
 import { getLatestAnalysis, addMonitoredStock, deleteMonitoredStock, getStockDailyAnalysis } from '../services/api'
+import KlineChart from '../components/KlineChart'
 import { io } from 'socket.io-client'
 
 const { Title } = Typography
@@ -132,6 +133,7 @@ const Dashboard = () => {
   const [historyCache, setHistoryCache] = useState({})
   const [historyLoading, setHistoryLoading] = useState({})
   const [expandedRowKeys, setExpandedRowKeys] = useState([])
+  const [klineStock, setKlineStock] = useState(null)
 
   useEffect(() => {
     fetchLatestAnalysis()
@@ -264,6 +266,16 @@ const Dashboard = () => {
       dataIndex: 'stock_name',
       key: 'stock_name',
       sorter: (a, b) => a.stock_name.localeCompare(b.stock_name),
+      render: (name, record) => (
+        <Tooltip title="查看K线图">
+          <span
+            style={{ color: '#1677ff', cursor: 'pointer' }}
+            onClick={() => setKlineStock(record)}
+          >
+            <LineChartOutlined style={{ marginRight: 4 }} />{name}
+          </span>
+        </Tooltip>
+      ),
     },
     {
       title: '所属板块',
@@ -426,6 +438,18 @@ const Dashboard = () => {
           showTotal: (total) => `共 ${total} 条`,
         }}
       />
+
+      <Modal
+        open={!!klineStock}
+        onCancel={() => setKlineStock(null)}
+        footer={null}
+        width={860}
+        destroyOnClose
+      >
+        {klineStock && (
+          <KlineChart stockCode={klineStock.stock_code} stockName={klineStock.stock_name} />
+        )}
+      </Modal>
 
       <Modal
         title="添加新股票"

@@ -341,6 +341,14 @@ def delete_stock(stock_code):
     else:
         return jsonify({"msg": message}), 404
 
+@app.route('/api/stocks/<string:stock_code>/kline', methods=['GET'])
+@token_required
+def get_stock_kline(stock_code):
+    days = request.args.get('days', 90, type=int)
+    data = db.get_stock_indicators_history_list(stock_code, days)
+    return jsonify(data), 200
+
+
 @app.route('/api/sectors', methods=['GET'])
 @token_required
 def get_all_sectors():
@@ -574,19 +582,19 @@ def blog_done():
 @token_required
 def list_chat_sessions():
     """返回当前用户的所有对话列表"""
-    sessions = db.get_chat_sessions(g.user_id)
-    return jsonify(sessions), 200
+    from src.application.chat.chat_application import chat_app
+    return jsonify(chat_app.list_sessions(g.user_id)), 200
 
 
 @app.route('/api/chat/sessions/<session_id>/messages', methods=['GET'])
 @token_required
 def get_session_messages(session_id):
     """返回指定 session 的完整消息历史"""
-    session = db.get_chat_session(session_id, g.user_id)
-    if not session:
+    from src.application.chat.chat_application import chat_app
+    msgs = chat_app.get_session_messages(session_id, g.user_id)
+    if msgs is None:
         return jsonify({'msg': 'Not found'}), 404
-    messages = db.get_chat_messages(session_id)
-    return jsonify(messages), 200
+    return jsonify(msgs), 200
 
 
 @app.route('/api/chat', methods=['POST'])
@@ -625,10 +633,10 @@ def chat():
 def clear_chat_session():
     """删除指定 session（含消息记录）"""
     from src.agents.chat.agent import clear_session
+    from src.application.chat.chat_application import chat_app
     session_id = request.args.get('session_id')
     if session_id:
-        clear_session(session_id)
-        db.delete_chat_session(session_id, g.user_id)
+        chat_app.delete_session(session_id, g.user_id)
     return jsonify({'msg': 'ok'}), 200
 
 
