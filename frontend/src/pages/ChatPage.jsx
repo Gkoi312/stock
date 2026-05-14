@@ -13,6 +13,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000
 const MODEL_OPTIONS = [
   { value: 'deepseek', label: 'DeepSeek' },
   { value: 'deepseek-v4', label: 'DeepSeek V4' },
+  { value: 'deepseek-v4-flash-1m', label: 'DeepSeek V4 Flash 1M' },
 ]
 
 // ── 思考过程折叠块 ───────────────────────────────────────────────

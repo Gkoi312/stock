@@ -13,7 +13,6 @@ APScheduler
 Flask-Bcrypt
 PyJWT
 ddgs
-tavily
 # 核心框架
 langchain
 langchain-core
@@ -45,3 +44,7 @@ python-dotenv
 
 # 博主监控（RSSHub）
 feedparser
+
+# MCP 集成
+mcp
+langchain-mcp-adapters

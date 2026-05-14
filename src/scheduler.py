@@ -97,6 +97,8 @@ class QuantScheduler:
             if historical.empty:
                 return stock_code, {'error': '无法获取历史数据'}
 
+            historical.iloc[-1, historical.columns.get_loc('close')] = float(realtime['price'])
+
             indicators = self.tech_calculator.calculate_all(historical)
             if indicators.empty:
                 return stock_code, {'error': '无法计算技术指标'}
@@ -108,7 +110,8 @@ class QuantScheduler:
             risk_level = self._assess_risk(indicators)
 
             indicators_dict = {k: (float(v) if not pd.isna(v) else None) for k, v in latest_indicators.items()}
-            self.db.save_technical_indicators(stock_code, datetime.now(), indicators_dict)
+            actual_date = indicators.index[-1]
+            self.db.save_technical_indicators(stock_code, actual_date, indicators_dict)
 
             analysis_data = {
                 'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
@@ -308,10 +311,16 @@ class QuantScheduler:
 
 
     def _is_workday(self, today: date) -> bool:
-        """通过 timor.tech API 判断是否为工作日（处理节假日和调休），结果按天缓存"""
+        """判断是否为交易日：周末直接跳过，工作日调 API 确认是否节假日"""
         if hasattr(self, '_workday_cache') and self._workday_cache.get('date') == today:
             return self._workday_cache['result']
 
+        # 周六周日直接不执行，无需调 API
+        if today.weekday() >= 5:
+            self._workday_cache = {'date': today, 'result': False}
+            return False
+
+        # 工作日调 API 判断是否节假日
         url = f"https://timor.tech/api/holiday/info/{today.strftime('%Y-%m-%d')}"
         headers = {"User-Agent": "Mozilla/5.0", "Referer": "https://timor.tech"}
         try:
@@ -320,12 +329,12 @@ class QuantScheduler:
             data = resp.json()
             holiday_info = data.get("holiday")
             if holiday_info is None:
-                result = today.weekday() < 5
+                result = True
             else:
                 result = not holiday_info.get("holiday", True)
         except Exception as e:
-            logger.warning(f"节假日 API 请求失败，降级为星期判断: {e}")
-            result = today.weekday() < 5
+            logger.warning(f"节假日 API 请求失败，工作日默认执行: {e}")
+            result = True
 
         self._workday_cache = {'date': today, 'result': result}
         return result

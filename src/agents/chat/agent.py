@@ -6,6 +6,7 @@ from langchain_core.messages import SystemMessage, HumanMessage, ToolMessage
 from src.agents.agent_config import (
     get_deepseek_llm, get_deepseek_llm_no_thinking,
     get_deepseek_v4_llm, get_deepseek_v4_llm_no_thinking,
+    get_deepseek_v4_flash_1m_llm, get_deepseek_v4_flash_1m_llm_no_thinking,
     get_doubao_llm, get_doubao_llm_no_thinking,
 )
 from src.application.chat.chat_application import chat_app
@@ -47,6 +48,8 @@ def _get_llm(model: str):
         return get_deepseek_llm()
     if model == "deepseek-v4":
         return get_deepseek_v4_llm()
+    if model == "deepseek-v4-flash-1m":
+        return get_deepseek_v4_flash_1m_llm()
     return get_doubao_llm()
 
 
@@ -56,6 +59,8 @@ def _get_tool_llm(model: str):
         return get_deepseek_llm_no_thinking()
     if model == "deepseek-v4":
         return get_deepseek_v4_llm_no_thinking()
+    if model == "deepseek-v4-flash-1m":
+        return get_deepseek_v4_flash_1m_llm_no_thinking()
     return get_doubao_llm_no_thinking()
 
 
