@@ -640,6 +640,108 @@ def clear_chat_session():
     return jsonify({'msg': 'ok'}), 200
 
 
+# ===== 持仓管理 API =====
+
+@app.route('/api/portfolio', methods=['GET'])
+@token_required
+def list_portfolios():
+    from src.application.portfolio.portfolio_application import portfolio_app
+    return jsonify(portfolio_app.list_by_user(g.user_id)), 200
+
+
+@app.route('/api/portfolio', methods=['POST'])
+@token_required
+def create_portfolio():
+    from src.application.portfolio.portfolio_application import portfolio_app
+    data = request.get_json() or {}
+    account_name = data.get('account_name', '我的账户')
+    available_funds = float(data.get('available_funds', 0))
+    result = portfolio_app.create(g.user_id, account_name, available_funds)
+    return jsonify(result), 201
+
+
+@app.route('/api/portfolio/<account_id>/funds', methods=['PUT'])
+@token_required
+def update_funds(account_id):
+    from src.application.portfolio.portfolio_application import portfolio_app
+    data = request.get_json() or {}
+    available_funds = float(data.get('available_funds', 0))
+    ok = portfolio_app.update_funds(account_id, g.user_id, available_funds)
+    return (jsonify({'msg': 'ok'}), 200) if ok else (jsonify({'msg': '账户不存在'}), 404)
+
+
+@app.route('/api/portfolio/<account_id>/holdings', methods=['POST'])
+@token_required
+def upsert_holding(account_id):
+    from datetime import date as date_type
+    from src.application.portfolio.portfolio_application import portfolio_app
+    data = request.get_json() or {}
+    try:
+        purchase_date = date_type.fromisoformat(data['purchase_date'])
+        ok = portfolio_app.upsert_holding(
+            account_id=account_id,
+            user_id=g.user_id,
+            stock_code=data['stock_code'],
+            stock_name=data['stock_name'],
+            cost_price=float(data['cost_price']),
+            quantity=int(data['quantity']),
+            purchase_date=purchase_date,
+        )
+        return (jsonify({'msg': 'ok'}), 200) if ok else (jsonify({'msg': '账户不存在'}), 404)
+    except (KeyError, ValueError) as e:
+        return jsonify({'msg': f'参数错误: {e}'}), 400
+
+
+@app.route('/api/portfolio/<account_id>/holdings/<stock_code>', methods=['DELETE'])
+@token_required
+def delete_holding(account_id, stock_code):
+    from src.application.portfolio.portfolio_application import portfolio_app
+    ok = portfolio_app.delete_holding(account_id, g.user_id, stock_code)
+    return (jsonify({'msg': 'ok'}), 200) if ok else (jsonify({'msg': '不存在'}), 404)
+
+
+@app.route('/api/portfolio/<account_id>', methods=['DELETE'])
+@token_required
+def delete_portfolio(account_id):
+    from src.application.portfolio.portfolio_application import portfolio_app
+    ok = portfolio_app.delete(account_id, g.user_id)
+    return (jsonify({'msg': 'ok'}), 200) if ok else (jsonify({'msg': '不存在'}), 404)
+
+
+# ===== 操作建议 API =====
+
+@app.route('/api/advisor/stream', methods=['GET'])
+def advisor_stream():
+    from src.agents.advisor.advisor import advisor_stream as _stream
+    # EventSource 无法设置 header，token 从 query string 取
+    token = request.headers.get('x-access-token') or request.args.get('token')
+    if not token:
+        return jsonify({'msg': 'Token is missing!'}), 401
+    try:
+        data = jwt.decode(token, app.config['SECRET_KEY'], algorithms=["HS256"])
+        user_id = data['user_id']
+    except jwt.ExpiredSignatureError:
+        return jsonify({'msg': 'Token has expired!'}), 401
+    except jwt.InvalidTokenError:
+        return jsonify({'msg': 'Token is invalid!'}), 401
+
+    account_id = request.args.get('account_id')
+    model = request.args.get('model', 'deepseek-v4')
+    if not account_id:
+        return jsonify({'msg': 'account_id 必填'}), 400
+
+    def generate():
+        import json
+        for event in _stream(account_id, user_id, db, model):
+            yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+    return app.response_class(
+        generate(),
+        mimetype='text/event-stream',
+        headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'},
+    )
+
+
 # ===== 博主来源管理 API =====
 
 @app.route('/api/blog-sources', methods=['GET'])

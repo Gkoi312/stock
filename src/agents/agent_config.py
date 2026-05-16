@@ -87,7 +87,7 @@ def get_deepseek_v4_llm_no_thinking():
 
 def get_deepseek_v4_flash_1m_llm():
     return ChatOpenAI(
-            model="deepseek-v4-flash[1m]",
+            model="deepseek-v4-flash",
             temperature=0.5,
             openai_api_key="sk-33e626db43a848a396fdceaa0cfce9c9",
             openai_api_base="https://api.deepseek.com",
@@ -95,7 +95,7 @@ def get_deepseek_v4_flash_1m_llm():
 
 def get_deepseek_v4_flash_1m_llm_no_thinking():
     return ChatOpenAI(
-            model="deepseek-v4-flash[1m]",
+            model="deepseek-v4-flash",
             temperature=0.5,
             openai_api_key="sk-33e626db43a848a396fdceaa0cfce9c9",
             openai_api_base="https://api.deepseek.com",

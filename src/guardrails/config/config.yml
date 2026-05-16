@@ -1,0 +1,17 @@
+models:
+  - type: main
+    engine: openai
+    model: deepseek-v4-flash
+    parameters:
+      openai_api_key: "sk-33e626db43a848a396fdceaa0cfce9c9"
+      openai_api_base: "https://api.deepseek.com"
+
+rails:
+  input:
+    flows:
+      - check prompt injection
+      - check off topic
+
+  output:
+    flows:
+      - check output safety

@@ -20,7 +20,7 @@ SYSTEM_PROMPT = """你是一名资深股票分析师，专注于解读市场情�
 
 1.核心观点
 
-博主核心立场：用一句话概括博主对当前市场的整体判断（如：看多/看空、板块轮动预期等）
+博主核心立场：列出博主的1个或者多个核心观点
 
 关键逻辑链：提取博主的3-5个核心推理步骤，按"现象→原因→推论"的链条呈现
 
@@ -308,9 +308,14 @@ class BlogReActAgent:
         tools = _build_tools(db, quant_scheduler)
         self._graph = _build_graph(_llm, tools)
 
-    def analyze_post(self, content: str, blogger_name: str) -> str:
+    def analyze_post(self, content: str, blogger_name: str, opinion_summary: str = "") -> str:
         """对单篇博文执行 ReAct 分析，返回操作指南文本。"""
-        user_msg = f"博主「{blogger_name}」发布的内容如下：\n\n{content}"
+        opinion_block = (
+            f"\n\n【AI预提取观点摘要】\n{opinion_summary}\n\n请以上述观点摘要为分析起点，结合原文进行深入研判。"
+            if opinion_summary and opinion_summary != "暂无明确投资观点"
+            else ""
+        )
+        user_msg = f"博主「{blogger_name}」发布的内容如下：\n\n{content}{opinion_block}"
         try:
             result = self._graph.invoke({"messages": [("user", user_msg)]})
             messages = result.get("messages", [])
@@ -331,6 +336,10 @@ class BlogReActAgent:
         results = []
         for post in posts:
             logger.info(f"🤖 ReAct 分析 id={post['id']} blogger={post['blogger_name']}")
-            ai_content = self.analyze_post(post["content"], post["blogger_name"])
+            ai_content = self.analyze_post(
+                post["content"],
+                post["blogger_name"],
+                opinion_summary=post.get("opinion_summary", ""),
+            )
             results.append({**post, "ai_content": ai_content})
         return results

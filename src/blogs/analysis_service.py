@@ -19,6 +19,7 @@ import schedule
 
 from src.blogs.agent import build_email_html
 from src.blogs.fetcher import get_new_posts
+from src.blogs.opinion_extractor import OpinionExtractor
 from src.blogs.react_agent import BlogReActAgent
 from src.database import MySQLDatabase
 from src.db import get_db_session
@@ -39,6 +40,7 @@ class BlogAnalysisService:
         self._app_base_url = app_base_url.rstrip("/")
         self._pool = AppTaskPool(io_workers=4, ai_workers=2)
         self._agent = BlogReActAgent(db)
+        self._extractor = OpinionExtractor()
         self._running = False
 
     # ── 生命周期 ──────────────────────────────────────────────────────
@@ -152,23 +154,36 @@ class BlogAnalysisService:
 
     def _run_pipeline(self, post: dict):
         post_id = post["id"]
+        blogger_name = post["blogger_name"]
+        content = post["content"]
 
-        # 1 → 分析中
+        # 写入博主名称冗余字段
+        with get_db_session() as session:
+            _blog_mapper.update_blogger_name(session, post_id, blogger_name)
+
+        # status → 1（分析中）
         with get_db_session() as session:
             _blog_mapper.update_status(session, post_id, 1)
 
-        # AI 分析
+        # Step 1：观点提取（简单 Chain，无工具）
+        opinion_summary = self._extractor.extract(content, blogger_name)
+        if opinion_summary:
+            with get_db_session() as session:
+                _blog_mapper.update_opinion_summary(session, post_id, opinion_summary)
+
+        # Step 2：ReAct 分析（传入观点摘要作为上下文）
+        enriched_post = {**post, "opinion_summary": opinion_summary}
         try:
-            analyzed = self._agent.analyze_batch([post])
+            analyzed = self._agent.analyze_batch([enriched_post])
             result = analyzed[0] if analyzed else post
             ai_content = result.get("ai_content", "")
         except Exception as e:
             logger.error(f"博文[{post_id}] AI 分析失败: {e}")
             with get_db_session() as session:
-                _blog_mapper.update_status(session, post_id, 3)  # 3 → 分析失败
+                _blog_mapper.update_status(session, post_id, 3)
             return
 
-        # 2 → 分析完成，写入结果
+        # status → 2，写入分析结果
         with get_db_session() as session:
             _blog_mapper.update_ai_content(session, post_id, ai_content)  # 内部已 set status=2
 

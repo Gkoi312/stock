@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
-import { Input, Button, Select, Space, Typography, Spin, Collapse, Tag, Tooltip, List, Divider } from 'antd'
+import { Input, Button, Select, Space, Typography, Spin, Collapse, Tag, Tooltip, List, Divider, Badge } from 'antd'
 import {
   SendOutlined, RobotOutlined, UserOutlined, DeleteOutlined,
   BulbOutlined, ToolOutlined, PlusOutlined, MessageOutlined,
-  MenuFoldOutlined, MenuUnfoldOutlined,
+  MenuFoldOutlined, MenuUnfoldOutlined, ThunderboltOutlined,
 } from '@ant-design/icons'
 import ReactMarkdown from 'react-markdown'
 
@@ -115,11 +115,19 @@ const MessageBubble = ({ msg }) => {
   )
 }
 
+const CHAT_MODE_OPTIONS = [
+  { value: 'chat', label: '普通对话' },
+  { value: 'advisor', label: '✦ 操作建议' },
+]
+
 // ── 主页面 ────────────────────────────────────────────────────────
 const ChatPage = () => {
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [model, setModel] = useState('deepseek')
+  const [chatMode, setChatMode] = useState('chat')
+  const [portfolios, setPortfolios] = useState([])
+  const [selectedAccount, setSelectedAccount] = useState(null)
   const [streaming, setStreaming] = useState(false)
 
   // session 状态
@@ -138,6 +146,19 @@ const ChatPage = () => {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
+
+  // ── 加载持仓账户列表 ──
+  useEffect(() => {
+    if (chatMode === 'advisor') {
+      fetch(`${API_BASE_URL}/portfolio`, { headers: authHeaders })
+        .then(r => r.json())
+        .then(data => {
+          setPortfolios(data)
+          if (data.length > 0) setSelectedAccount(prev => prev || data[0].account_id)
+        })
+        .catch(() => {})
+    }
+  }, [chatMode])
 
   // ── 加载 session 列表 ──
   const loadSessions = useCallback(async () => {
@@ -176,7 +197,51 @@ const ChatPage = () => {
   }
 
   // ── 发送消息 ──
+  const runAdvisor = async () => {
+    if (streaming || !selectedAccount) return
+    setStreaming(true)
+    const assistantMsg = { role: 'assistant', content: '', thinking: '', toolCalls: [], streaming: true }
+    setMessages(prev => [...prev, assistantMsg])
+
+    const url = `${API_BASE_URL}/advisor/stream?account_id=${selectedAccount}&model=${model}`
+    const es = new EventSource(url + `&token=${token}`)
+
+    es.onmessage = (e) => {
+      const event = JSON.parse(e.data)
+      if (event.type === 'status' || event.type === 'executing' || event.type === 'replan') {
+        setMessages(prev => {
+          const msgs = [...prev]
+          const last = { ...msgs[msgs.length - 1] }
+          last.toolCalls = [...(last.toolCalls || []), event.content]
+          msgs[msgs.length - 1] = last
+          return msgs
+        })
+      } else if (event.type === 'token') {
+        setMessages(prev => {
+          const msgs = [...prev]
+          const last = { ...msgs[msgs.length - 1] }
+          last.content += event.content
+          msgs[msgs.length - 1] = last
+          return msgs
+        })
+      } else if (event.type === 'done' || event.type === 'error') {
+        setMessages(prev => {
+          const msgs = [...prev]
+          const last = { ...msgs[msgs.length - 1] }
+          last.streaming = false
+          if (event.type === 'error') last.content = `错误：${event.content}`
+          msgs[msgs.length - 1] = last
+          return msgs
+        })
+        setStreaming(false)
+        es.close()
+      }
+    }
+    es.onerror = () => { setStreaming(false); es.close() }
+  }
+
   const sendMessage = async () => {
+    if (chatMode === 'advisor') { runAdvisor(); return }
     const text = input.trim()
     if (!text || streaming) return
 
@@ -365,11 +430,30 @@ const ChatPage = () => {
       {/* ── 右侧对话区 ── */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         {/* 顶栏 */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
           <Title level={3} style={{ margin: 0 }}>
             <Space><RobotOutlined style={{ color: '#722ed1' }} />AI 投资助手</Space>
           </Title>
-          <Space>
+          <Space wrap>
+            {/* 模式切换 */}
+            <Select
+              value={chatMode}
+              onChange={v => { setChatMode(v); setMessages([]) }}
+              options={CHAT_MODE_OPTIONS}
+              disabled={streaming}
+              style={{ width: 140 }}
+            />
+            {/* 操作建议模式下的账户选择 */}
+            {chatMode === 'advisor' && (
+              <Select
+                value={selectedAccount}
+                onChange={setSelectedAccount}
+                options={portfolios.map(p => ({ value: p.account_id, label: p.account_name }))}
+                placeholder="选择账户"
+                disabled={streaming}
+                style={{ width: 160 }}
+              />
+            )}
             <Text type="secondary" style={{ fontSize: 12 }}>模型：</Text>
             <Select
               value={model}
@@ -389,8 +473,17 @@ const ChatPage = () => {
           {messages.length === 0 && (
             <div style={{ textAlign: 'center', marginTop: 80, color: '#aaa' }}>
               <RobotOutlined style={{ fontSize: 48, marginBottom: 12 }} />
-              <div>你好，我是 AI 投资助手</div>
-              <div style={{ fontSize: 12, marginTop: 4 }}>可以问我关于股票分析、板块趋势、技术指标的问题</div>
+              {chatMode === 'advisor' ? (
+                <>
+                  <div>选择账户后点击「生成建议」</div>
+                  <div style={{ fontSize: 12, marginTop: 4 }}>AI 将自动分析持仓，给出具体操作指令</div>
+                </>
+              ) : (
+                <>
+                  <div>你好，我是 AI 投资助手</div>
+                  <div style={{ fontSize: 12, marginTop: 4 }}>可以问我关于股票分析、板块趋势、技术指标的问题</div>
+                </>
+              )}
             </div>
           )}
           <div style={{ padding: '0 12px' }}>
@@ -400,29 +493,47 @@ const ChatPage = () => {
         </div>
 
         {/* 输入区 */}
-        <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
-          <Input.TextArea
-            value={input}
-            onChange={e => setInput(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault()
-                sendMessage()
-              }
-            }}
-            placeholder="输入问题，Enter 发送，Shift+Enter 换行"
-            autoSize={{ minRows: 1, maxRows: 4 }}
-            disabled={streaming}
-            style={{ borderRadius: 8 }}
-          />
-          <Button
-            type="primary"
-            icon={streaming ? <Spin size="small" /> : <SendOutlined />}
-            onClick={sendMessage}
-            disabled={!input.trim() || streaming}
-            style={{ height: 'auto', borderRadius: 8, minWidth: 52 }}
-          />
-        </div>
+        {chatMode === 'advisor' ? (
+          <div style={{ marginTop: 12, textAlign: 'center' }}>
+            <Button
+              type="primary"
+              size="large"
+              icon={streaming ? <Spin size="small" /> : <ThunderboltOutlined />}
+              onClick={runAdvisor}
+              disabled={streaming || !selectedAccount}
+              style={{ borderRadius: 8, minWidth: 160, background: streaming ? undefined : '#722ed1', borderColor: streaming ? undefined : '#722ed1' }}
+            >
+              {streaming ? '分析中...' : '生成操作建议'}
+            </Button>
+            {!selectedAccount && (
+              <div style={{ marginTop: 6, fontSize: 12, color: '#ff4d4f' }}>请先选择账户</div>
+            )}
+          </div>
+        ) : (
+          <div style={{ marginTop: 12, display: 'flex', gap: 8 }}>
+            <Input.TextArea
+              value={input}
+              onChange={e => setInput(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault()
+                  sendMessage()
+                }
+              }}
+              placeholder="输入问题，Enter 发送，Shift+Enter 换行"
+              autoSize={{ minRows: 1, maxRows: 4 }}
+              disabled={streaming}
+              style={{ borderRadius: 8 }}
+            />
+            <Button
+              type="primary"
+              icon={streaming ? <Spin size="small" /> : <SendOutlined />}
+              onClick={sendMessage}
+              disabled={!input.trim() || streaming}
+              style={{ height: 'auto', borderRadius: 8, minWidth: 52 }}
+            />
+          </div>
+        )}
       </div>
     </div>
   )

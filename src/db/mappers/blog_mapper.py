@@ -51,3 +51,45 @@ class BlogPostMapper:
         session.query(BlogPost).filter(BlogPost.id.in_(post_ids)).update(
             {"analysis_status": status}, synchronize_session=False
         )
+
+    def update_opinion_summary(self, session: Session, post_id: int, opinion_summary: str):
+        session.query(BlogPost).filter_by(id=post_id).update({"opinion_summary": opinion_summary})
+
+    def update_blogger_name(self, session: Session, post_id: int, blogger_name: str):
+        session.query(BlogPost).filter_by(id=post_id).update({"blogger_name": blogger_name})
+
+    def get_recent_analyzed(
+        self,
+        session: Session,
+        since_date: datetime,
+        limit: int = 20,
+    ) -> List[dict]:
+        """
+        查询从 since_date 当天 00:00:00 起、分析已完成的最近 limit 条博文。
+        返回 dict 列表，每条仅含：blogger_name, post_date, opinion_summary, ai_content。
+        """
+        day_start = since_date.replace(hour=0, minute=0, second=0, microsecond=0)
+        rows = (
+            session.query(
+                BlogPost.blogger_name,
+                BlogPost.post_date,
+                BlogPost.opinion_summary,
+                BlogPost.ai_content,
+            )
+            .filter(
+                BlogPost.analysis_status.in_([2, 4, 5, 6]),
+                BlogPost.fetched_at >= day_start,
+            )
+            .order_by(BlogPost.fetched_at.desc())
+            .limit(limit)
+            .all()
+        )
+        return [
+            {
+                "blogger_name": r.blogger_name,
+                "post_date": r.post_date,
+                "opinion_summary": r.opinion_summary,
+                "ai_content": r.ai_content,
+            }
+            for r in rows
+        ]

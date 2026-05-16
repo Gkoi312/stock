@@ -33,6 +33,8 @@ SYSTEM_PROMPT = """你是一名拥有丰富经验的 A 股量化投资助手，�
 """
 
 MAX_TOOL_ROUNDS = 5
+MAX_TOOL_CALLS_PER_ROUND = 3   # 每轮最多并发调用工具数
+MAX_TOOL_CALLS_TOTAL = 10      # 单次对话最多调用工具总次数
 
 _TOOL_LABELS = {
     "get_stock_analysis": "查询个股分析",
@@ -80,6 +82,18 @@ def chat_stream(
       {"type": "done"}
       {"type": "error",      "content": "..."}
     """
+    # ── 安全检测 ──
+    try:
+        from src.guardrails.guard import check_input
+        blocked = check_input(message)
+        if blocked:
+            yield {"type": "session_id", "content": session_id or ""}
+            yield {"type": "token", "content": blocked}
+            yield {"type": "done"}
+            return
+    except Exception as e:
+        logger.warning(f"Guardrails 跳过: {e}")
+
     # ── 加载 session（委托给 Application 层）──
     session_id, chat_session = chat_app.load_session(user_id, session_id)
     history = chat_session.get_lc_context()
@@ -105,6 +119,7 @@ def chat_stream(
         # ── 阶段一：工具调用（独立消息列表，非思考 LLM）──
         # 与最终流式阶段的消息列表隔离，避免 reasoning_content 混入
         tool_results: list[str] = []
+        total_tool_calls = 0
         if tools:
             tool_messages = list(messages)
             llm_with_tools = tool_llm.bind_tools(tools)
@@ -116,7 +131,7 @@ def chat_stream(
                     break
                 tool_messages.append(response)
 
-                for tc in response.tool_calls:
+                for tc in response.tool_calls[:MAX_TOOL_CALLS_PER_ROUND]:
                     name = tc["name"]
                     args = tc.get("args", {})
                     label = _TOOL_LABELS.get(name, name)
@@ -134,6 +149,12 @@ def chat_stream(
 
                     tool_messages.append(ToolMessage(content=str(result), tool_call_id=tc["id"]))
                     tool_results.append(f"[{name}]\n{result}")
+                    total_tool_calls += 1
+                    if total_tool_calls >= MAX_TOOL_CALLS_TOTAL:
+                        break
+
+                if total_tool_calls >= MAX_TOOL_CALLS_TOTAL:
+                    break
 
         # ── 阶段二：流式输出（思考 LLM，干净消息列表）──
         if tool_results:

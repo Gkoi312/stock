@@ -48,3 +48,6 @@ feedparser
 # MCP 集成
 mcp
 langchain-mcp-adapters
+
+# 安全防护
+nemoguardrails

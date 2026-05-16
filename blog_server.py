@@ -21,7 +21,20 @@ from src.blogs.analysis_service import BlogAnalysisService
 logger = logging.getLogger(__name__)
 
 
+def _init_phoenix():
+    """启动 Phoenix 追踪（本地 UI: http://localhost:6006）"""
+    try:
+        import phoenix as px
+        from openinference.instrumentation.langchain import LangChainInstrumentor
+        px.launch_app()
+        LangChainInstrumentor().instrument()
+        logger.info("Phoenix 链路追踪已启动：http://localhost:6006")
+    except Exception as e:
+        logger.warning(f"Phoenix 初始化失败（不影响主流程）: {e}")
+
+
 def main():
+    _init_phoenix()
     init_engine(MYSQL_CONFIG)  # mapper 依赖 SQLAlchemy session
     db = MySQLDatabase(MYSQL_CONFIG)
     service = BlogAnalysisService(db)

@@ -25,6 +25,10 @@ class EmptyInput(BaseModel):
     pass
 
 
+class BlogInsightsInput(BaseModel):
+    blogger_name: str = Field(default="", description="博主名称，留空表示返回所有博主")
+
+
 class SearchQueryInput(BaseModel):
     query: str = Field(description="搜索关键词，如 '贵州茅台 最新消息'、'新能源板块政策'、'A股市场情绪'")
 
@@ -117,12 +121,40 @@ def create_tools(db):
             logger.error(f"get_sector_stocks 失败: {e}")
             return f"查询失败: {e}"
 
-    def get_blog_insights() -> str:
-        """获取最新博主 AI 分析观点摘要，用于了解市场情绪和博主对个股的看法。"""
+    def get_blog_insights(blogger_name: str = "") -> str:
+        """获取最近3天博主的 AI 分析摘要，可按博主名过滤，留空返回所有博主。"""
         try:
-            from src.agents.dataflows.news.blog_insights import get_recent_blog_insights
-            result = get_recent_blog_insights(limit=5)
-            return result or "暂无博主分析数据。"
+            from datetime import datetime, timedelta
+            from src.db.engine import get_db_session
+            from src.db.mappers.blog_mapper import BlogPostMapper
+
+            mapper = BlogPostMapper()
+            since = datetime.now() - timedelta(days=3)
+            with get_db_session() as session:
+                posts = mapper.get_recent_analyzed(session, since_date=since, limit=30)
+
+            if not posts:
+                return "暂无最近3天的博主分析数据。"
+
+            lines = []
+            for post in posts:
+                blogger = (post.get("blogger_name") or "未知").strip()
+                ai_content = (post.get("ai_content") or "").strip()
+                if not ai_content:
+                    continue
+                if blogger_name and blogger_name not in blogger:
+                    continue
+                ts = post.get("post_date")
+                try:
+                    date_str = ts.strftime("%m-%d %H:%M") if hasattr(ts, "strftime") else str(ts)[:16]
+                except Exception:
+                    date_str = ""
+                snippet = ai_content[:500] + ("…" if len(ai_content) > 500 else "")
+                lines.append(f"[{blogger} {date_str}] {snippet}")
+                if len(lines) >= 8:
+                    break
+
+            return "\n\n".join(lines) if lines else f"暂无{'「' + blogger_name + '」' if blogger_name else ''}的博主分析数据。"
         except Exception as e:
             logger.error(f"get_blog_insights 失败: {e}")
             return f"获取失败: {e}"
@@ -162,8 +194,8 @@ def create_tools(db):
         StructuredTool.from_function(
             func=get_blog_insights,
             name="get_blog_insights",
-            description="获取最新博主 AI 分析观点摘要，了解市场情绪和博主对个股的看法。无需参数。",
-            args_schema=EmptyInput,
+            description="获取博主的 AI 分析摘要。可指定博主名（如「老K」）和关键词（如股票代码「600519」或板块「新能源」），均可留空表示不限。",
+            args_schema=BlogInsightsInput,
         ),
         StructuredTool.from_function(
             func=get_stock_indicators_history,

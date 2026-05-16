@@ -24,8 +24,10 @@ class BlogPost(Base):
 
     id              = Column(Integer, primary_key=True, autoincrement=True)
     source_id       = Column(Integer, ForeignKey("blog_sources.id"), nullable=False)
+    blogger_name    = Column(String(100))
     post_id         = Column(String(255), nullable=False)
     content         = Column(Text)
+    opinion_summary = Column(Text)
     ai_content      = Column(Text)
     # 0未分析 1分析中 2分析完成 3分析失败 4待发邮件 5邮件成功 6邮件失败
     analysis_status = Column(SmallInteger, nullable=False, default=0)

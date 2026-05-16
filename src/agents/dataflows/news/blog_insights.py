@@ -1,58 +1,65 @@
 # src/agents/dataflows/news/blog_insights.py
-# 从本地数据库读取已追踪博主的最新 AI 分析结果
-# 用于和新闻/资金流向交叉印证，增强信号可信度
 import logging
+from datetime import datetime, timedelta
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-_db_instance = None
 
-
-def _get_db():
-    """懒加载 MySQLDatabase 单例，复用 database.py 的连接逻辑"""
-    global _db_instance
-    if _db_instance is None:
-        try:
-            from config.mysql_config import MYSQL_CONFIG
-            from src.database import MySQLDatabase
-            _db_instance = MySQLDatabase(MYSQL_CONFIG)
-            logger.info("blog_insights: 数据库连接已初始化")
-        except Exception as e:
-            logger.warning(f"blog_insights: 数据库连接失败，跳过博主数据: {e}")
-    return _db_instance
-
-
-def get_recent_blog_insights(limit: int = 5, max_chars_per_post: int = 300) -> str:
+def get_recent_blog_insights(
+    blogger_name: Optional[str] = None,
+    keyword: Optional[str] = None,
+    days: int = 3,
+    limit: int = 10,
+    max_chars_per_post: int = 500,
+) -> str:
     """
-    读取最近 limit 条有 AI 分析结果的博文，格式化为文本供 LLM 使用。
-    只取 ai_content 非空的条目（已分析过的）。
-    失败时返回空字符串，不阻断主流程。
+    从数据库读取已分析的博主摘要，支持按博主名和关键词过滤。
+
+    参数：
+        blogger_name: 博主名称，None 表示不限
+        keyword:      关键词（股票名/代码/板块），用于在 ai_content 中过滤，None 表示不限
+        days:         只取最近 N 天内的博文，默认 3 天
+        limit:        最多返回条数
+        max_chars_per_post: 每条 ai_content 截取字符数
 
     返回格式：
-        [博主名 MM-DD HH:MM] AI分析摘要...
+        [博主名 MM-DD HH:MM] 摘要...
     """
-    db = _get_db()
-    if db is None:
-        return ""
-
     try:
-        rows = db.get_analyzed_blog_posts_for_insight(limit)
+        from src.db.engine import get_db_session
+        from src.db.mappers.blog_mapper import BlogPostMapper
 
-        if not rows:
+        mapper = BlogPostMapper()
+        since = datetime.now() - timedelta(days=days)
+
+        with get_db_session() as session:
+            posts = mapper.get_recent_analyzed(session, since_date=since, limit=limit * 3)
+
+        if not posts:
             logger.info("blog_insights: 暂无已分析的博主内容")
             return ""
 
         lines = []
-        for row in rows:
-            blogger    = row.get("blogger", "未知")
-            ai_content = (row.get("ai_content") or "").strip()
-            post_date  = row.get("post_date") or row.get("fetched_at")
-
+        for post in posts:
+            blogger = (post.get("blogger_name") or "未知").strip()
+            ai_content = (post.get("ai_content") or "").strip()
             if not ai_content:
                 continue
 
+            # 博主名过滤
+            if blogger_name and blogger_name not in blogger:
+                continue
+
+            # 关键词过滤（在 ai_content 或 opinion_summary 中搜索）
+            if keyword:
+                haystack = ai_content + (post.get("opinion_summary") or "")
+                if keyword not in haystack:
+                    continue
+
+            ts = post.get("post_date")
             try:
-                date_str = post_date.strftime("%m-%d %H:%M") if hasattr(post_date, "strftime") else str(post_date)[:16]
+                date_str = ts.strftime("%m-%d %H:%M") if hasattr(ts, "strftime") else str(ts)[:16]
             except Exception:
                 date_str = ""
 
@@ -61,10 +68,11 @@ def get_recent_blog_insights(limit: int = 5, max_chars_per_post: int = 300) -> s
                 snippet += "…"
 
             lines.append(f"[{blogger} {date_str}] {snippet}")
+            if len(lines) >= limit:
+                break
 
-        result = "\n".join(lines)
-        logger.info(f"blog_insights: 载入 {len(lines)} 条博主分析")
-        return result
+        logger.info(f"blog_insights: 返回 {len(lines)} 条（blogger={blogger_name}, keyword={keyword}）")
+        return "\n\n".join(lines)
 
     except Exception as e:
         logger.warning(f"blog_insights: 读取失败，跳过: {e}")
