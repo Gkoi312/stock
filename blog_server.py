@@ -25,9 +25,11 @@ def _init_phoenix():
     """启动 Phoenix 追踪（本地 UI: http://localhost:6006）"""
     try:
         import phoenix as px
+        from phoenix.otel import register
         from openinference.instrumentation.langchain import LangChainInstrumentor
         px.launch_app()
-        LangChainInstrumentor().instrument()
+        tracer_provider = register(project_name="blog-analysis")
+        LangChainInstrumentor().instrument(tracer_provider=tracer_provider)
         logger.info("Phoenix 链路追踪已启动：http://localhost:6006")
     except Exception as e:
         logger.warning(f"Phoenix 初始化失败（不影响主流程）: {e}")
