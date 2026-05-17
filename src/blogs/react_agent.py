@@ -2,6 +2,7 @@
 # 基于 LangGraph ReAct 模式的博主分析 Agent
 # 工具集: 数据库分析结果查询 + 实时新闻获取 + Web 搜索
 import logging
+import re
 from typing import Annotated, List, Dict
 
 from langchain_core.tools import tool
@@ -308,6 +309,14 @@ class BlogReActAgent:
         tools = _build_tools(db, quant_scheduler)
         self._graph = _build_graph(_llm, tools)
 
+    @staticmethod
+    def _missing_sections(text: str) -> List[int]:
+        """检查报告中缺失的章节编号（1~4）。"""
+        return [
+            i for i in range(1, 5)
+            if not re.search(rf'(?m)^\s*{i}[\.．、]', text)
+        ]
+
     def analyze_post(self, content: str, blogger_name: str, opinion_summary: str = "") -> str:
         """对单篇博文执行 ReAct 分析，返回操作指南文本。"""
         opinion_block = (
@@ -319,11 +328,43 @@ class BlogReActAgent:
         try:
             result = self._graph.invoke({"messages": [("user", user_msg)]})
             messages = result.get("messages", [])
-            logger.info(f"llm返回结果:{messages}\n")
-            for msg in reversed(messages):
-                if hasattr(msg, "content") and msg.content and not getattr(msg, "tool_calls", None):
-                    return msg.content.strip()
-            return ""
+
+            # 收集所有 AI 输出片段（非工具调用）
+            ai_parts = [
+                msg.content.strip()
+                for msg in messages
+                if hasattr(msg, "content") and msg.content and not getattr(msg, "tool_calls", None)
+                and not isinstance(msg, ToolMessage)
+            ]
+            combined = "\n\n".join(ai_parts)
+
+            # 检查 1~4 章节是否齐全，缺则补一轮
+            missing = self._missing_sections(combined)
+            if missing:
+                logger.warning(f"博文[{blogger_name}] 报告缺失章节 {missing}，补全中...")
+                missing_str = "、".join(str(i) for i in missing)
+                patch_msg = (
+                    f"你的上一段回答已包含部分内容，但缺少第 {missing_str} 章节。"
+                    f"请仅补充缺失章节的完整内容，不要重复已有内容。"
+                )
+                patch_result = self._graph.invoke({
+                    "messages": [
+                        ("user", user_msg),
+                        ("assistant", combined),
+                        ("user", patch_msg),
+                    ]
+                })
+                patch_messages = patch_result.get("messages", [])
+                patch_parts = [
+                    msg.content.strip()
+                    for msg in patch_messages
+                    if hasattr(msg, "content") and msg.content and not getattr(msg, "tool_calls", None)
+                    and not isinstance(msg, ToolMessage)
+                ]
+                combined = combined + "\n\n" + "\n\n".join(patch_parts)
+
+            logger.info(f"博文[{blogger_name}] 最终报告长度: {len(combined)} 字")
+            return combined
         except Exception as e:
             logger.error(f"❌ ReAct Agent 分析失败 blogger={blogger_name}: {e}")
             return ""
