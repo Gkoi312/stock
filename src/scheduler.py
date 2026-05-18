@@ -74,7 +74,7 @@ class QuantScheduler:
             if not df.empty:
                 saved_count = self.db.save_historical_data(stock_code, df)
                 logger.info(f"线程{thread_id}: 保存{stock_code}基础数据到数据库: {saved_count}条")
-                return df
+                return self.db.get_stock_indicators_history(stock_code, days)
 
         # 降级到东方财富
         logger.info(f"线程{thread_id}: 数据库数据不足，从东方财富获取{stock_code}历史数据")
@@ -82,7 +82,7 @@ class QuantScheduler:
         if not eastmoney_data.empty:
             saved_count = self.db.save_historical_data(stock_code, eastmoney_data)
             logger.info(f"线程{thread_id}: 保存{stock_code}基础数据到数据库: {saved_count}条")
-            return eastmoney_data
+            return self.db.get_stock_indicators_history(stock_code, days)
         return pd.DataFrame()
 
     def analyze_single_stock(self, stock_code: str, thread_id: int = 0) -> Tuple[str, Dict]:
@@ -93,25 +93,34 @@ class QuantScheduler:
             if not realtime:
                 return stock_code, {'error': '无法获取实时数据'}
 
+            # 1. 将今天的实时 OHLCV 先写入 DB（upsert），作为当日 K 线行
+            today = datetime.now().date()
+            today_df = pd.DataFrame([{
+                'open': realtime['open'], 'high': realtime['high'],
+                'low': realtime['low'],  'close': realtime['price'],
+                'volume': realtime['volume'],
+            }], index=[pd.Timestamp(today)])
+            self.db.save_historical_data(stock_code, today_df)
+
+            # 2. 拉历史数据（含今天刚写入的行）
             historical = self.get_historical_data(stock_code, 120, thread_id)
             if historical.empty:
                 return stock_code, {'error': '无法获取历史数据'}
 
-            historical.iloc[-1, historical.columns.get_loc('close')] = float(realtime['price'])
-
+            # 3. 基于完整序列计算技术指标
             indicators = self.tech_calculator.calculate_all(historical)
             if indicators.empty:
                 return stock_code, {'error': '无法计算技术指标'}
 
             latest_indicators = indicators.iloc[-1]
+            indicators_dict = {k: (float(v) if not pd.isna(v) else None) for k, v in latest_indicators.items()}
+            self.db.save_technical_indicators(stock_code, today, indicators_dict)
+
+            # 4. 基于指标计算量化信号
             signals = self._generate_signals(indicators)
             tech_score = self._calculate_tech_score(latest_indicators, signals)
             trade_signal = self._generate_trade_signal(tech_score)
             risk_level = self._assess_risk(indicators)
-
-            indicators_dict = {k: (float(v) if not pd.isna(v) else None) for k, v in latest_indicators.items()}
-            actual_date = indicators.index[-1]
-            self.db.save_technical_indicators(stock_code, actual_date, indicators_dict)
 
             analysis_data = {
                 'timestamp': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
@@ -250,11 +259,6 @@ class QuantScheduler:
                     try:
                         code, result = future.result()
                         all_results[code] = result
-                        if result.get('success'):
-                            historical = self.get_historical_data(stock_code, 30, 0)
-                            if not historical.empty:
-                                with self.charts_lock:
-                                    self.tech_calculator.calculate_all(historical)
                     except Exception as e:
                         logger.error(f"处理{stock_code}结果时出错: {e}")
                         all_results[stock_code] = {'error': str(e)}

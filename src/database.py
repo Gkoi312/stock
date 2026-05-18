@@ -289,14 +289,13 @@ class MySQLDatabase:
         return self.execute_query(query, params)
 
     def get_stock_indicators_history(self, stock_code: str, days: int = 365) -> pd.DataFrame:
-        """获取股票技术指标历史"""
+        """获取股票技术指标历史（按行数 LIMIT，取最近 days 条）"""
         query = '''
                 SELECT calc_date, open, high, low, close, volume, ma5, ma10, ma20, ma60, rsi, macd, boll_upper, boll_middle, boll_lower, atr
                 FROM technical_indicators
                 WHERE stock_code = %s
-                  AND calc_date >= DATE_SUB(CURDATE()
-                    , INTERVAL %s DAY)
-                ORDER BY calc_date
+                ORDER BY calc_date DESC
+                LIMIT %s
                 '''
 
         results = self.execute_query(query, (stock_code, days))
@@ -305,6 +304,7 @@ class MySQLDatabase:
             df = pd.DataFrame(results)
             df['calc_date'] = pd.to_datetime(df['calc_date'])
             df.set_index('calc_date', inplace=True)
+            df.sort_index(inplace=True)  # DESC 查出来倒序，还原为升序
             return df
 
         return pd.DataFrame()

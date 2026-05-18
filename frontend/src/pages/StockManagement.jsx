@@ -118,17 +118,19 @@ const StockManagement = () => {
   const handleAddNewSector = () => {
     const name = newSectorName.trim()
     if (!name) return
-    // 新板块用临时负数 ID 作为 value，后端按 sector_name 处理
-    const tempId = -(Date.now())
-    if (!sectorOptions.find(o => o.name === name)) {
-      setSectorOptions(prev => [...prev, { label: name, value: tempId, name }])
-    }
     const existOpt = sectorOptions.find(o => o.name === name)
-    const id = existOpt ? existOpt.value : tempId
+    let id
+    if (existOpt) {
+      id = existOpt.value
+    } else {
+      id = -(Date.now())
+      setSectorOptions(prev => [...prev, { label: name, value: id, name }])
+    }
     if (!selectedSectors.includes(id)) {
       setSelectedSectors(prev => [...prev, id])
     }
     setNewSectorName('')
+    setSectorSearch('')  // 清空搜索，确保新板块能正常显示为 tag
   }
 
   const columns = [
@@ -314,6 +316,7 @@ const StockManagement = () => {
                   type="link"
                   icon={<PlusOutlined />}
                   onClick={handleAddNewSector}
+                  onMouseDown={e => e.stopPropagation()}
                   disabled={!newSectorName.trim()}
                 >
                   添加
