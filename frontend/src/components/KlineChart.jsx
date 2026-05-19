@@ -12,12 +12,15 @@ const DAYS_OPTIONS = [
   { label: '180日', value: 180 },
 ]
 
+const fmt = v => v != null ? Number(v).toFixed(2) : null
+
 const KlineChart = ({ stockCode, stockName }) => {
   const [data, setData] = useState([])
   const [loading, setLoading] = useState(false)
   const [days, setDays] = useState(90)
   const [showMA, setShowMA] = useState(true)
   const [showBoll, setShowBoll] = useState(false)
+  const [showVol, setShowVol] = useState(true)
 
   useEffect(() => {
     if (!stockCode) return
@@ -28,19 +31,30 @@ const KlineChart = ({ stockCode, stockName }) => {
       .finally(() => setLoading(false))
   }, [stockCode, days])
 
-  const dates = data.map(d => {
-    const s = String(d.calc_date)
-    return s.slice(0, 10)
-  })
+  const dates = data.map(d => String(d.calc_date).slice(0, 10))
 
   const candlestickData = data.map(d => [
     Number(d.open), Number(d.close), Number(d.low), Number(d.high)
   ])
 
-  const series = [
+  // 成交量柱子颜色跟随涨跌
+  const volumeData = data.map(d => ({
+    value: d.volume,
+    itemStyle: {
+      color: Number(d.close) >= Number(d.open) ? '#ef5350' : '#26a69a',
+    },
+  }))
+
+  // K线区域占 65%，成交量占 20%，间隔 5%
+  const klineGrid  = { left: 60, right: 20, top: 20, bottom: showVol ? '32%' : '15%' }
+  const volGrid    = { left: 60, right: 20, top: '72%', bottom: '10%' }
+
+  const klineSeries = [
     {
       name: 'K线',
       type: 'candlestick',
+      xAxisIndex: 0,
+      yAxisIndex: 0,
       data: candlestickData,
       itemStyle: {
         color: '#ef5350',
@@ -59,10 +73,12 @@ const KlineChart = ({ stockCode, stockName }) => {
       { name: 'MA60', key: 'ma60', color: '#4caf50' },
     ]
     maConfigs.forEach(({ name, key, color }) => {
-      series.push({
+      klineSeries.push({
         name,
         type: 'line',
-        data: data.map(d => d[key] ? Number(d[key]).toFixed(2) : null),
+        xAxisIndex: 0,
+        yAxisIndex: 0,
+        data: data.map(d => fmt(d[key])),
         smooth: true,
         symbol: 'none',
         lineStyle: { width: 1, color },
@@ -72,53 +88,70 @@ const KlineChart = ({ stockCode, stockName }) => {
   }
 
   if (showBoll) {
-    series.push(
+    klineSeries.push(
       {
         name: '布林上轨',
         type: 'line',
-        data: data.map(d => d.boll_upper ? Number(d.boll_upper).toFixed(2) : null),
-        smooth: true,
-        symbol: 'none',
+        xAxisIndex: 0,
+        yAxisIndex: 0,
+        data: data.map(d => fmt(d.boll_upper)),
+        smooth: true, symbol: 'none',
         lineStyle: { width: 1, color: '#607d8b', type: 'dashed' },
         itemStyle: { color: '#607d8b' },
       },
       {
         name: '布林中轨',
         type: 'line',
-        data: data.map(d => d.boll_middle ? Number(d.boll_middle).toFixed(2) : null),
-        smooth: true,
-        symbol: 'none',
+        xAxisIndex: 0,
+        yAxisIndex: 0,
+        data: data.map(d => fmt(d.boll_middle)),
+        smooth: true, symbol: 'none',
         lineStyle: { width: 1, color: '#607d8b' },
         itemStyle: { color: '#607d8b' },
       },
       {
         name: '布林下轨',
         type: 'line',
-        data: data.map(d => d.boll_lower ? Number(d.boll_lower).toFixed(2) : null),
-        smooth: true,
-        symbol: 'none',
+        xAxisIndex: 0,
+        yAxisIndex: 0,
+        data: data.map(d => fmt(d.boll_lower)),
+        smooth: true, symbol: 'none',
         lineStyle: { width: 1, color: '#607d8b', type: 'dashed' },
         itemStyle: { color: '#607d8b' },
-        areaStyle: {
-          color: 'rgba(96,125,139,0.05)',
-          origin: 'auto',
-        },
+        areaStyle: { color: 'rgba(96,125,139,0.05)', origin: 'auto' },
       }
     )
   }
+
+  const volSeries = showVol ? [{
+    name: '成交量',
+    type: 'bar',
+    xAxisIndex: 1,
+    yAxisIndex: 1,
+    data: volumeData,
+    barMaxWidth: 8,
+  }] : []
+
+  const allSeriesNames = [...klineSeries.map(s => s.name), ...(showVol ? ['成交量'] : [])]
 
   const option = {
     animation: false,
     tooltip: {
       trigger: 'axis',
-      axisPointer: { type: 'cross' },
+      axisPointer: { type: 'cross', link: [{ xAxisIndex: 'all' }] },
       formatter: (params) => {
         const date = params[0]?.axisValue || ''
+        const idx = params[0]?.dataIndex
+        const raw = data[idx] || {}
         let html = `<div style="font-weight:600;margin-bottom:4px">${date}</div>`
+        html += `开: ${raw.open ?? '-'}　收: ${raw.close ?? '-'}　低: ${raw.low ?? '-'}　高: ${raw.high ?? '-'}<br/>`
         params.forEach(p => {
-          if (p.seriesName === 'K线') {
-            const [o, c, l, h] = p.value
-            html += `开: ${o}　收: ${c}　低: ${l}　高: ${h}<br/>`
+          if (p.seriesName === 'K线') return
+          if (p.seriesName === '成交量') {
+            const vol = raw.volume
+            if (vol == null) return
+            const w = vol >= 1e8 ? (vol / 1e8).toFixed(2) + '亿' : (vol / 1e4).toFixed(0) + '万'
+            html += `<span style="color:${p.color}">●</span> 成交量: ${w}<br/>`
           } else if (p.value != null) {
             html += `<span style="color:${p.color}">●</span> ${p.seriesName}: ${p.value}<br/>`
           }
@@ -127,29 +160,52 @@ const KlineChart = ({ stockCode, stockName }) => {
       }
     },
     legend: {
-      data: series.map(s => s.name),
+      data: allSeriesNames,
       bottom: 0,
       textStyle: { fontSize: 11 },
     },
-    grid: { left: 60, right: 20, top: 20, bottom: 50 },
-    xAxis: {
-      type: 'category',
-      data: dates,
-      axisLabel: {
-        fontSize: 11,
-        formatter: v => v.slice(5),
+    axisPointer: { link: [{ xAxisIndex: 'all' }] },
+    grid: [klineGrid, ...(showVol ? [volGrid] : [])],
+    xAxis: [
+      {
+        type: 'category',
+        data: dates,
+        gridIndex: 0,
+        axisLabel: { fontSize: 11, formatter: v => v.slice(5) },
+        boundaryGap: true,
+        axisLine: { onZero: false },
       },
-      boundaryGap: true,
-    },
-    yAxis: {
-      scale: true,
-      splitLine: { lineStyle: { type: 'dashed', color: '#eee' } },
-    },
-    dataZoom: [
-      { type: 'inside', start: 50, end: 100 },
-      { type: 'slider', start: 50, end: 100, height: 20, bottom: 30 },
+      ...(showVol ? [{
+        type: 'category',
+        data: dates,
+        gridIndex: 1,
+        axisLabel: { show: false },
+        boundaryGap: true,
+        axisLine: { onZero: false },
+      }] : []),
     ],
-    series,
+    yAxis: [
+      {
+        scale: true,
+        gridIndex: 0,
+        splitLine: { lineStyle: { type: 'dashed', color: '#eee' } },
+      },
+      ...(showVol ? [{
+        scale: true,
+        gridIndex: 1,
+        splitNumber: 2,
+        axisLabel: {
+          fontSize: 10,
+          formatter: v => v >= 1e8 ? (v / 1e8).toFixed(1) + '亿' : (v / 1e4).toFixed(0) + '万',
+        },
+        splitLine: { show: false },
+      }] : []),
+    ],
+    dataZoom: [
+      { type: 'inside', xAxisIndex: showVol ? [0, 1] : [0], start: 50, end: 100 },
+      { type: 'slider',  xAxisIndex: showVol ? [0, 1] : [0], start: 50, end: 100, height: 20, bottom: showVol ? '6%' : 30 },
+    ],
+    series: [...klineSeries, ...volSeries],
   }
 
   return (
@@ -171,13 +227,17 @@ const KlineChart = ({ stockCode, stockName }) => {
           <Text style={{ fontSize: 12 }}>布林带</Text>
           <Switch checked={showBoll} onChange={setShowBoll} size="small" />
         </Space>
+        <Space>
+          <Text style={{ fontSize: 12 }}>成交量</Text>
+          <Switch checked={showVol} onChange={setShowVol} size="small" />
+        </Space>
       </div>
       {loading ? (
         <div style={{ textAlign: 'center', padding: 40 }}>
           <Spin tip="加载中..." />
         </div>
       ) : (
-        <ReactECharts option={option} style={{ height: 420 }} notMerge />
+        <ReactECharts option={option} style={{ height: 480 }} notMerge />
       )}
     </div>
   )
