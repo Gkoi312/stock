@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """你是一名资深股票分析师，专注于解读市场情绪与短线交易逻辑。请对以下股票博主的发言进行专业解码，生成一份结构清晰、逻辑严谨的分析报告。报告必须严格遵循以下结构：
 
-1.核心观点
+一、核心观点
 
 博主核心立场：列出博主的1个或者多个核心观点
 
@@ -27,18 +27,18 @@ SYSTEM_PROMPT = """你是一名资深股票分析师，专注于解读市场情�
 
 情绪倾向：分析博主言论中的情绪色彩（谨慎/乐观/焦虑），并指出可能影响判断的主观因素
 
-2.观点细分（列条目，观点1包括abc论据，观点2包括abc论据）
+二、观点细分（列条目，观点1包括abc论据，观点2包括abc论据）
 
 博主对不同板块和标的的细分观点：对于不同板块，博主持什么观点
 
 论据与事实支撑：包括基本面和技术面解读，并且需要给出具体板块对应的个股分析。
 
-3.市场情况
+三、市场情况
 
 对比博主观点与当日实际盘面表现，是否有符合博主预测或者矛盾点。并找出潜在的博主和技术面都比较看好的股票。
 针对个股的分析需要结合 get_stock_technical_history 工具进行详细分析
 
-4.操作建议
+四、操作建议
 
 将博主的模糊表述转化为明确的交易动作，如："沿五日线买入"→"当股价回调至5日均线±1%时建仓30%"），对于空仓观望着、重仓者、轻仓者分别给出具体操作建议，并且落实到个股上
 
@@ -240,8 +240,31 @@ def _build_tools(db: MySQLDatabase, quant_scheduler=None) -> list:
     return _tools
 
 
+def _keep_if_set(existing: str, new: str) -> str:
+    """章节 reducer：已有内容则保留，新内容非空才覆盖。"""
+    return new if new else existing
+
+
 class _AgentState(TypedDict):
     messages: Annotated[list, add_messages]
+    section_1: Annotated[str, _keep_if_set]  # 一、核心观点
+    section_2: Annotated[str, _keep_if_set]  # 二、观点细分
+    section_3: Annotated[str, _keep_if_set]  # 三、市场情况
+    section_4: Annotated[str, _keep_if_set]  # 四、操作建议
+
+
+def _extract_sections(text: str) -> dict:
+    """从 LLM 输出中提取四个章节内容，返回 {section_1..4: str}。"""
+    markers = ["一、", "二、", "三、", "四、"]
+    result = {f"section_{i+1}": "" for i in range(4)}
+    for i, marker in enumerate(markers):
+        start = text.find(marker)
+        if start == -1:
+            continue
+        next_marker = markers[i + 1] if i + 1 < len(markers) else None
+        end = text.find(next_marker, start) if next_marker else -1
+        result[f"section_{i+1}"] = (text[start:end] if end != -1 else text[start:]).strip()
+    return result
 
 
 def _build_graph(llm, tools: list):
@@ -253,7 +276,8 @@ def _build_graph(llm, tools: list):
         messages = state["messages"]
         if not any(isinstance(m, SystemMessage) for m in messages):
             messages = [SystemMessage(content=SYSTEM_PROMPT)] + messages
-        # get_all_sector_names 返回的全量列表用完即压缩，避免后续轮次携带大量无关内容
+
+        # 压缩已用过的 get_all_sector_names 结果
         last_msg = messages[-1]
         compressed = []
         for msg in messages:
@@ -271,16 +295,46 @@ def _build_graph(llm, tools: list):
                 )
             compressed.append(msg)
         messages = compressed
+
+        # 统计已调用过的工具（name + args 组合）
+        called = set()
+        for msg in messages:
+            for tc in getattr(msg, "tool_calls", None) or []:
+                key = (tc["name"], str(tc.get("args", {})))
+                called.add(key)
+
         logger.info(f"🧠 LLM 调用中，当前消息轮数: {len(messages)}")
-        logger.info(f"{messages}")
         response = llm_with_tools.invoke(messages)
-        logger.info(f"{response}")
         tool_calls = getattr(response, "tool_calls", None)
+
+        # 过滤掉重复工具调用，注入提示替换
+        if tool_calls:
+            dup_names = [tc["name"] for tc in tool_calls
+                         if (tc["name"], str(tc.get("args", {}))) in called]
+            if dup_names:
+                logger.warning(f"⚠️ 检测到重复工具调用: {dup_names}，注入提示阻止")
+                from langchain_core.messages import HumanMessage
+                messages = messages + [
+                    HumanMessage(content=(
+                        f"注意：工具 {dup_names} 已经调用过相同参数，结果已在上文中。"
+                        f"请直接基于已有数据生成最终分析报告，不要重复调用工具。"
+                    ))
+                ]
+                response = llm_with_tools.invoke(messages)
+                tool_calls = getattr(response, "tool_calls", None)
+
         if tool_calls:
             logger.info(f"🔧 LLM 决定调用工具: {[t['name'] for t in tool_calls]}")
         else:
             logger.info("✅ LLM 生成最终回答，准备结束")
-        return {"messages": [response]}
+
+        # 解析本轮输出中的章节内容，写入 State
+        content = getattr(response, "content", "") or ""
+        sections = _extract_sections(content)
+        for k, v in sections.items():
+            if v:
+                logger.info(f"📝 捕获章节 {k}: {v[:40]}...")
+        return {"messages": [response], **sections}
 
     def should_continue(state: _AgentState):
         last = state["messages"][-1]
@@ -311,11 +365,20 @@ class BlogReActAgent:
 
     @staticmethod
     def _missing_sections(text: str) -> List[int]:
-        """检查报告中缺失的章节编号（1~4）。"""
-        return [
-            i for i in range(1, 5)
-            if not re.search(rf'(?m)^\s*{i}[\.．、]', text)
-        ]
+        """检查报告中缺失的章节（1~4），支持阿拉伯数字和中文序号。"""
+        chinese = ["一", "二", "三", "四"]
+        missing = []
+        for i in range(1, 5):
+            cn = chinese[i - 1]
+            patterns = [
+                rf'(?m)^\s*{i}[\.．、\s]',        # 1. 1、
+                rf'(?m)#{1,3}\s*{i}[\.．、\s]',    # ## 1.
+                rf'(?m)^\s*{cn}[、\s]',            # 一、
+                rf'(?m)#{1,3}\s*{cn}[、\s]',       # ## 一、
+            ]
+            if not any(re.search(p, text) for p in patterns):
+                missing.append(i)
+        return missing
 
     def analyze_post(self, content: str, blogger_name: str, opinion_summary: str = "") -> str:
         """对单篇博文执行 ReAct 分析，返回操作指南文本。"""
@@ -326,42 +389,41 @@ class BlogReActAgent:
         )
         user_msg = f"博主「{blogger_name}」发布的内容如下：\n\n{content}{opinion_block}"
         try:
-            result = self._graph.invoke({"messages": [("user", user_msg)]})
-            messages = result.get("messages", [])
+            result = self._graph.invoke({
+                "messages": [("user", user_msg)],
+                "section_1": "", "section_2": "", "section_3": "", "section_4": "",
+            })
 
-            # 收集所有 AI 输出片段（非工具调用）
-            ai_parts = [
-                msg.content.strip()
-                for msg in messages
-                if hasattr(msg, "content") and msg.content and not getattr(msg, "tool_calls", None)
-                and not isinstance(msg, ToolMessage)
-            ]
-            combined = "\n\n".join(ai_parts)
+            # 优先从 State 章节字段拼接，确保每章独立完整
+            sections = [result.get(f"section_{i}", "") for i in range(1, 5)]
+            combined = "\n\n".join(s for s in sections if s)
 
-            # 检查 1~4 章节是否齐全，缺则补一轮
+            # 兜底：State 章节为空则退回消息拼接
+            if not combined:
+                messages = result.get("messages", [])
+                combined = "\n\n".join(
+                    msg.content.strip() for msg in messages
+                    if hasattr(msg, "content") and msg.content
+                    and not isinstance(msg, ToolMessage)
+                )
+
+            # 检查缺失章节，补一轮
             missing = self._missing_sections(combined)
             if missing:
                 logger.warning(f"博文[{blogger_name}] 报告缺失章节 {missing}，补全中...")
-                missing_str = "、".join(str(i) for i in missing)
-                patch_msg = (
-                    f"你的上一段回答已包含部分内容，但缺少第 {missing_str} 章节。"
-                    f"请仅补充缺失章节的完整内容，不要重复已有内容。"
+                missing_str = "、".join(
+                    ["一", "二", "三", "四"][i - 1] for i in missing
                 )
                 patch_result = self._graph.invoke({
                     "messages": [
                         ("user", user_msg),
                         ("assistant", combined),
-                        ("user", patch_msg),
-                    ]
+                        ("user", f"你的回答缺少「{missing_str}」章节，请补充完整，不要重复已有内容。"),
+                    ],
+                    "section_1": "", "section_2": "", "section_3": "", "section_4": "",
                 })
-                patch_messages = patch_result.get("messages", [])
-                patch_parts = [
-                    msg.content.strip()
-                    for msg in patch_messages
-                    if hasattr(msg, "content") and msg.content and not getattr(msg, "tool_calls", None)
-                    and not isinstance(msg, ToolMessage)
-                ]
-                combined = combined + "\n\n" + "\n\n".join(patch_parts)
+                patch_sections = [patch_result.get(f"section_{i}", "") for i in missing]
+                combined = combined + "\n\n" + "\n\n".join(s for s in patch_sections if s)
 
             logger.info(f"博文[{blogger_name}] 最终报告长度: {len(combined)} 字")
             return combined
