@@ -121,7 +121,7 @@ const AiAnalysisDashboard = () => {
   const [singleStockResult, setSingleStockResult] = useState(null);
   const [searching, setSearching] = useState(false);
 
-  const [selectedModel, setSelectedModel] = useState('doubao');
+  const [selectedModel, setSelectedModel] = useState('deepseek-v4-pro');
 
   // AI 实时反馈相关状态
   const [analysisLogs, setAnalysisLogs] = useState([]);
@@ -311,8 +311,9 @@ const AiAnalysisDashboard = () => {
                   style={{ width: '100%', maxWidth: 200 }}
                   disabled={searching}
                   options={[
+                    { value: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
                     { value: 'doubao', label: '豆包 (Doubao)' },
-                    { value: 'deepseek', label: 'DeepSeek' },
+                    { value: 'deepseek', label: 'DeepSeek V3' },
                   ]}
                 />
               </Space>

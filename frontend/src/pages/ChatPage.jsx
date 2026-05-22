@@ -11,9 +11,9 @@ const { Title, Text } = Typography
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'
 
 const MODEL_OPTIONS = [
+  { value: 'deepseek-v4-flash-1m', label: 'DeepSeek V4 Flash 1M' },
   { value: 'deepseek', label: 'DeepSeek' },
   { value: 'deepseek-v4', label: 'DeepSeek V4' },
-  { value: 'deepseek-v4-flash-1m', label: 'DeepSeek V4 Flash 1M' },
 ]
 
 // ── 思考过程折叠块 ───────────────────────────────────────────────
@@ -124,7 +124,7 @@ const CHAT_MODE_OPTIONS = [
 const ChatPage = () => {
   const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
-  const [model, setModel] = useState('deepseek')
+  const [model, setModel] = useState('deepseek-v4-flash-1m')
   const [chatMode, setChatMode] = useState('chat')
   const [portfolios, setPortfolios] = useState([])
   const [selectedAccount, setSelectedAccount] = useState(null)
