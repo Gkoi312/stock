@@ -479,10 +479,31 @@ const ChatPage = () => {
                   <div style={{ fontSize: 12, marginTop: 4 }}>AI 将自动分析持仓，给出具体操作指令</div>
                 </>
               ) : (
-                <>
-                  <div>你好，我是 AI 投资助手</div>
-                  <div style={{ fontSize: 12, marginTop: 4 }}>可以问我关于股票分析、板块趋势、技术指标的问题</div>
-                </>
+                <div style={{ maxWidth: 420, margin: '0 auto', textAlign: 'left' }}>
+                  <div style={{ textAlign: 'center', fontSize: 15, color: '#555', marginBottom: 16 }}>
+                    您好，我是<strong>全来投资分析机器人</strong>，您可以问我：
+                  </div>
+                  {[
+                    '半导体板块最近怎么样？',
+                    '中兴通讯股票怎么样？',
+                    '近期科技圈有无大的利好新闻？',
+                  ].map((q, i) => (
+                    <div
+                      key={i}
+                      onClick={() => { setInput(q) }}
+                      style={{
+                        padding: '10px 14px', marginBottom: 8, borderRadius: 8,
+                        background: '#fff', border: '1px solid #e8e8e8',
+                        cursor: 'pointer', fontSize: 13, color: '#333',
+                        transition: 'border-color 0.2s, box-shadow 0.2s',
+                      }}
+                      onMouseEnter={e => { e.currentTarget.style.borderColor = '#722ed1'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(114,46,209,0.1)' }}
+                      onMouseLeave={e => { e.currentTarget.style.borderColor = '#e8e8e8'; e.currentTarget.style.boxShadow = 'none' }}
+                    >
+                      {i + 1}. {q}
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           )}
