@@ -45,6 +45,8 @@ _TOOL_LABELS = {
     "get_blog_insights": "获取博主观点",
     "get_stock_indicators_history": "查询技术指标历史",
     "search_financial_news": "联网搜索资讯",
+    "query_stocks_by_signal": "按信号查股票",
+    "query_top_score_stocks": "评分排行榜",
 }
 
 

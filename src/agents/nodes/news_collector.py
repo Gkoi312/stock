@@ -3,69 +3,144 @@ from ..schemas import Agent_Stock_State
 from ..agent_config import llm, search_tool
 import json
 import logging
+import concurrent.futures
 from datetime import datetime
 from ..agent_config import llm as default_llm
 from ..dataflows.news.realtime_news import get_realtime_stock_news
-from tavily import TavilyClient
+from ..dataflows.news.chinese_finance import get_market_breadth_data
+from ..dataflows.news.cls_news import get_cls_news
+from ..dataflows.news.sector_flows import get_sector_fund_flows, get_concept_movers
+from ..dataflows.news.blog_insights import get_recent_blog_insights
+
 logger = logging.getLogger(__name__)
+
+
 def news_collector_node(state: AgentState):
     """
-    [信息搜集 Agent] 获取市场热点
+    [信息搜集 Agent] 四路并行拉取真实数据，再由 LLM 做交叉验证合成。
+
+    数据源：
+      1. get_market_breadth_data()   — 大盘涨跌家数/成交量（已有）
+      2. get_sector_fund_flows()     — 行业板块资金流向（AKShare）
+      3. get_concept_movers()        — 概念板块今日涨跌（AKShare）
+      4. get_cls_news()              — 财联社实时电报
+      5. get_recent_blog_insights()  — 本地博主 AI 分析结果
+
+    LLM 角色：合成器，找"新闻 + 资金 + 博主"三方都印证的热点，
+              而非凭空生成。
     """
-    logger.info("\n🔍 [1/4] 正在搜集市场热点...")
-    
-    # 1. 搜索
-    query = "摩根大通 J.P. Morgan Chase, 高盛 Goldman Sachs, 美林 Merrill Lynch, 摩根士丹利 Morgan Stanley, 花旗集团 Citigroup 关于中国股市,期货市场,美股市场的最新宏观经济分析和市场研究报告"
-    #try:
-        #search_results = search_tool.invoke(query)
-    #except Exception:
-        #search_results = "搜索超时"
-    #以及揭示当前市场可能存在的风险的题材和板块。
-    # 2. 总结 (合并为一个 Prompt)
-    logger.info(f"\n📝 正在分析搜索结果，提取热门机会和风险预警...")
-    today = "2026-03-02"
+    logger.info("\n🔍 [1/4] 正在搜集市场信息（五路并行）...")
+
+    today = datetime.now().strftime("%Y-%m-%d")
+    llm = state.get("llm") or default_llm
+
+    # ── Step 1: 五路并行 IO ─────────────────────────────────────
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+        f_market   = executor.submit(get_market_breadth_data)
+        f_sector   = executor.submit(get_sector_fund_flows)
+        f_concept  = executor.submit(get_concept_movers)
+        f_cls      = executor.submit(get_cls_news)
+        f_blog     = executor.submit(get_recent_blog_insights)
+
+        market_raw    = f_market.result()
+        sector_flows  = f_sector.result()
+        concept_moves = f_concept.result()
+        cls_news      = f_cls.result()
+        blog_insights = f_blog.result()
+
+    logger.info(f"📊 大盘数据:   {len(market_raw)} 字符")
+    logger.info(f"💰 板块资金:   {len(sector_flows)} 字符")
+    logger.info(f"📐 概念涨跌:   {len(concept_moves)} 字符")
+    logger.info(f"📰 财联社:     {len(cls_news)} 字符")
+    logger.info(f"✍️  博主分析:  {len(blog_insights)} 字符")
+
+    # ── Step 2: LLM-A  大盘情绪（文字，不需要 JSON）────────────
+    if market_raw:
+        prompt_sentiment = f"""
+你是一名资深A股市场分析师。根据以下实时大盘数据，用2-3句话给出今日大盘情绪判断和短期走势预判。
+要求：简洁专业，直接给出结论，不要废话。
+
+{market_raw}
+
+输出格式（纯文字，不要JSON）：
+今日大盘情绪：[情绪描述]。[支撑判断的关键数据]。短期走势预判：[预判]。
+"""
+        try:
+            resp = llm.invoke(prompt_sentiment)
+            raw = resp.content if hasattr(resp, "content") else str(resp)
+            if isinstance(raw, list):
+                raw = "".join(b.get("text", "") for b in raw if b.get("type") == "text")
+            market_sentiment = raw.strip()
+        except Exception as e:
+            logger.error(f"大盘情绪 LLM 调用失败: {e}")
+            market_sentiment = market_raw
+    else:
+        market_sentiment = "大盘数据获取失败，无法分析。"
+
+    logger.info(f"📈 大盘情绪: {market_sentiment[:100]}...")
+
+    # ── Step 3: LLM-B  交叉验证合成：热点 / 风险 / 新闻摘要 ────
+    def _section(title: str, content: str) -> str:
+        return f"【{title}】\n{content}" if content else f"【{title}】（数据暂不可用）"
 
     prompt_combined = f"""
-    角色：你是一名资深全球宏观策略师，擅长从海量资讯中洞察“灰度关联”和趋势拐点。
-    当前日期：{today}
-    你需要从最近72小时的新闻中提取出可以影响到金融波动的新闻并分析影响，从而总结出5个可能上涨的板块 和5 个潜在的“黑天鹅”或结构性风险板块
-    任务目标：
-    基于上述搜索线索，结合当前全球宏观环境，进行深度筛选：
+你是一名资深量化策略师，擅长从多个独立信号中发现"共振"机会。
+当前日期：{today}
 
-    1. 【热门机会】：提取 5 个具备“趋势持续性”的投资题材板块名称。
-    2. 【风险预警】：识别 5 个潜在的“黑天鹅”或结构性风险板块。
-    3. 【权威新闻】：汇总过去 72 小时内最重大的国际宏观新闻（如降息决策、重磅数据发布）。
+以下是来自四个独立真实数据源的市场信息：
 
-    约束条件：
-    - 严格输出合法 JSON，禁止包含 Markdown 代码块（```json）。
-    - 如果没有查到 2026 年 2 月以后的信息，请在 news 字段提示“数据时效性受限”。
+{_section("财联社实时电报（最新财经新闻）", cls_news)}
 
-    输出格式：
-    {{
-        "hot_topics": ["趋势A", "趋势B", ...],
-        "bad_topics": ["风险X", "风险Y", ...],
-        "news": ["1.新闻条目A; 2.新闻条目B..."]
-    }}
+{_section("行业板块今日资金流向", sector_flows)}
+
+{_section("概念板块今日涨跌幅", concept_moves)}
+
+{_section("追踪博主最新分析观点", blog_insights)}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+分析任务（必须基于以上真实数据，禁止凭空编造）：
+
+1. 【热门题材】：找出 5 个同时满足以下条件之一的板块：
+   - 财联社有相关重大新闻 且 该板块资金净流入
+   - 概念板块涨幅靠前 且 博主有提及相关标的
+   例：财联社报道"碳酸锂报价上涨" + 锂电板块资金净流入 → 输出"锂电/碳酸锂"并注明依据
+
+2. 【风险预警】：找出 5 个负面信号板块：
+   - 政策利空新闻 且 资金净流出
+   - 或 概念板块跌幅靠前 且 博主有风险提示
+
+3. 【核心新闻】：从财联社电报中提炼 3-5 条最重要的市场新闻（保留时间标签）
+
+约束：
+- 每个热点/风险必须注明"依据"（来自哪个数据源的哪条信息）
+- 严格输出合法 JSON，禁止 Markdown 代码块
+
+输出格式：
+{{
+    "hot_topics": ["锂电/碳酸锂（依据：财联社+资金流入）", ...],
+    "bad_topics": ["商业地产（依据：政策收紧新闻+资金流出）", ...],
+    "news": ["[08:30] 财联社：碳酸锂主力合约上涨3.2%", ...]
+}}
 """
-    llm = state.get("llm") or default_llm
-    # 调用一次 LLM
-    response = llm.invoke(prompt_combined)
-    
-    # 解析数据
     try:
-        logging.info(f"已获取到llm返回结果：{response}")
-        topics_good,topics_bad ,news= parse_gemini_response(response)
-        
+        response = llm.invoke(prompt_combined)
+        logging.info(f"LLM-B 返回结果：{response}")
+        topics_good, topics_bad, news = parse_gemini_response(response)
     except Exception as e:
-        logging.error(f"⚠️ 解析结果失败: {e} | 原始内容: {response.content}")
-        # 兜底策略
-        topics_good = [] 
-        topics_bad = []
+        logging.error(f"⚠️ LLM-B 解析结果失败: {e}")
+        topics_good, topics_bad, news = [], [], []
 
-    logging.info(f"   -> 捕捉热点: {topics_good}")
+    logging.info(f"   -> 热门题材: {topics_good}")
     logging.info(f"   -> 风险预警: {topics_bad}")
-    logging.info(f"   -> 市场新闻: {news}")
-    return {"hot_topics": topics_good, "bad_topics": topics_bad,"news":news}
+    logging.info(f"   -> 核心新闻: {news}")
+
+    return {
+        "hot_topics":         topics_good,
+        "bad_topics":         topics_bad,
+        "news":               news,
+        "market_sentiment":   market_sentiment,
+        "international_news": cls_news,   # 用财联社替代 google news 作为 intl_raw
+    }
 
 def news_collector_node_stock(state: Agent_Stock_State):
     """
@@ -162,21 +237,3 @@ def parse_gemini_response(response):
         logging.error(f"❌ 解析失败: {e}")
         return [], [],[]
     
-def getStockFinace(stockcode:str) :
-    serchwords = f"""{stockcode}业绩财报"""
-    tavilyResponse =serch(serchwords)
-
-    return None
-def serch( queryWords:str):
-    # To install: pip install tavily-python
-
-    client = TavilyClient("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")
-    response = client.search(
-        query=queryWords,
-        search_depth="advanced",
-        max_results=3,
-        time_range="week"
-    )
-    print(response)
-
-    return response

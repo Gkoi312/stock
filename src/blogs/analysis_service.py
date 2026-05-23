@@ -18,12 +18,14 @@ import requests
 import schedule
 
 from src.blogs.agent import build_email_html
+from src.blogs.bullish_extractor import BullishExtractor
 from src.blogs.fetcher import get_new_posts
 from src.blogs.opinion_extractor import OpinionExtractor
 from src.blogs.react_agent import BlogReActAgent
 from src.database import MySQLDatabase
 from src.db import get_db_session
 from src.db.mappers.blog_mapper import BlogPostMapper
+from src.db.mappers.bullish_mapper import BullishStockMapper
 from src.utils.task_pool import AppTaskPool
 
 logger = logging.getLogger(__name__)
@@ -31,6 +33,7 @@ logger = logging.getLogger(__name__)
 APP_BASE_URL = "http://localhost:5000/api/internal"
 
 _blog_mapper = BlogPostMapper()
+_bullish_mapper = BullishStockMapper()
 
 
 class BlogAnalysisService:
@@ -41,6 +44,7 @@ class BlogAnalysisService:
         self._pool = AppTaskPool(io_workers=4, ai_workers=2)
         self._agent = BlogReActAgent(db)
         self._extractor = OpinionExtractor()
+        self._bullish_extractor = BullishExtractor()
         self._running = False
 
     # ── 生命周期 ──────────────────────────────────────────────────────
@@ -186,6 +190,26 @@ class BlogAnalysisService:
         # status → 2，写入分析结果
         with get_db_session() as session:
             _blog_mapper.update_ai_content(session, post_id, ai_content)  # 内部已 set status=2
+
+        # Step 3：提取看好个股写入 blog_bullish_stocks
+        bullish_stocks = self._bullish_extractor.extract(ai_content, blogger_name)
+        if bullish_stocks:
+            post_date = post.get("post_date")
+            record_date = post_date.date() if hasattr(post_date, "date") else datetime.today().date()
+            records = [
+                {
+                    "post_id": post_id,
+                    "blogger_name": blogger_name,
+                    "stock_code": s["stock_code"],
+                    "stock_name": s["stock_name"],
+                    "date": record_date,
+                    "reason": s.get("reason", ""),
+                }
+                for s in bullish_stocks
+            ]
+            with get_db_session() as session:
+                _bullish_mapper.batch_insert(session, records)
+            logger.info(f"博文[{post_id}] 写入看好股票 {len(records)} 条")
 
         # 4 → 待发邮件
         with get_db_session() as session:

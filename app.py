@@ -36,6 +36,8 @@ from config.mysql_config import MYSQL_CONFIG
 from config.email_config import EMAIL_CONFIG
 from config.scheduler_config import SCHEDULER_CONFIG
 from config.register_config import REGISTER_CODE
+from config.redis_config import REDIS_CONFIG
+from src.cache.redis_client import init_redis
 from src.scheduler import QuantScheduler
 from src.agents.run_stock_agent import run_agent_logic
 from src.blogs.scheduler import BlogScheduler
@@ -61,6 +63,8 @@ try:
     logger.info("Database connection pool initialized successfully.")
 except Exception as e:
     logger.error(f"Database connection failed: {e}", exc_info=True)
+
+init_redis(REDIS_CONFIG)
 
 # ===== Background Tasks =====
 def run_scheduled_analysis():
@@ -789,6 +793,31 @@ def get_blog_posts():
             if p.get(key) and hasattr(p[key], 'strftime'):
                 p[key] = p[key].strftime('%Y-%m-%d %H:%M:%S')
     return jsonify(posts), 200
+
+
+# ===== 主页数据 =====
+
+@app.route('/api/market/daily-picks', methods=['GET'])
+@token_required
+def get_daily_picks():
+    from src.application.daily_pick.daily_pick_application import daily_pick_app
+    days = min(int(request.args.get('days', 1)), 30)
+    return jsonify(daily_pick_app.get_recent(days=days)), 200
+
+
+@app.route('/api/market/indices', methods=['GET'])
+@token_required
+def get_market_indices():
+    from src.application.market.market_application import get_latest_indices
+    return jsonify(get_latest_indices()), 200
+
+
+@app.route('/api/market/news', methods=['GET'])
+@token_required
+def get_market_news():
+    from src.application.news.news_application import news_app
+    limit = min(int(request.args.get('limit', 20)), 50)
+    return jsonify(news_app.get_recent(limit=limit)), 200
 
 
 # ===== Web Server =====

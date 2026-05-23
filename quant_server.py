@@ -8,7 +8,10 @@ from flask import Flask, request, jsonify
 from config.mysql_config import MYSQL_CONFIG
 from config.email_config import EMAIL_CONFIG
 from config.scheduler_config import SCHEDULER_CONFIG
+from config.redis_config import REDIS_CONFIG
+from src.cache.redis_client import init_redis
 from src.scheduler import QuantScheduler
+from src.agents.daily_pick.scheduler import DailyPickScheduler
 
 QUANT_API_PORT = 5001
 scheduler = None
@@ -47,6 +50,7 @@ def main():
         'scheduler_config': SCHEDULER_CONFIG
     }
 
+    init_redis(REDIS_CONFIG)
     scheduler = QuantScheduler(config)
 
     if len(sys.argv) > 1 and sys.argv[1] == 'test':
@@ -63,6 +67,8 @@ def main():
         )
         api_thread.start()
         logging.info(f"Quant API 已启动，端口 {QUANT_API_PORT}")
+
+        DailyPickScheduler().start_in_thread()
 
         logging.info("Starting in continuous scheduling mode.")
         try:

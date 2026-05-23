@@ -12,7 +12,10 @@ __pycache__/
 
 # 日志文件
 *.log
-
+*.md
+test*.py
+*.pdf
+*.sql
 # IDE 配置文件 (如果你用 VS Code 或 PyCharm)
 .vscode/
 .idea/

@@ -29,6 +29,16 @@ class BlogInsightsInput(BaseModel):
     blogger_name: str = Field(default="", description="博主名称，留空表示返回所有博主")
 
 
+class SignalQueryInput(BaseModel):
+    signal: str = Field(description="信号类型，如 STRONG_BUY / BUY / SELL / STRONG_SELL / HOLD")
+    limit: int = Field(default=20, description="返回条数，默认20")
+
+
+class TopScoreInput(BaseModel):
+    limit: int = Field(default=20, description="返回条数，默认20")
+    signal_filter: str = Field(default="", description="可选信号过滤，如 BUY，留空返回所有信号")
+
+
 class SearchQueryInput(BaseModel):
     query: str = Field(description="搜索关键词，如 '贵州茅台 最新消息'、'新能源板块政策'、'A股市场情绪'")
 
@@ -178,6 +188,52 @@ def create_tools(db):
             logger.error(f"search_financial_news 失败: {e}")
             return f"搜索失败: {e}"
 
+    def query_stocks_by_signal(signal: str, limit: int = 20) -> str:
+        """按买卖信号查询个股量化分析结果，返回符合该信号的股票列表及评分。
+        signal 可选值：STRONG_BUY / BUY / HOLD / SELL / STRONG_SELL"""
+        try:
+            from src.db.engine import get_db_session
+            from src.db.mappers.analysis_mapper import AnalysisMapper
+            mapper = AnalysisMapper()
+            with get_db_session() as session:
+                rows = mapper.get_latest_by_signal(session, signal.upper(), limit=limit)
+            if not rows:
+                return f"当前没有信号为 {signal} 的股票。"
+            lines = [
+                f"{r.stock_code} {r.stock_name}  评分:{r.tech_score}  风险:{r.risk_level}  价格:{r.price}"
+                for r in rows
+            ]
+            return f"信号【{signal}】股票共 {len(lines)} 只（按评分降序）：\n" + "\n".join(lines)
+        except Exception as e:
+            logger.error(f"query_stocks_by_signal 失败: {e}")
+            return f"查询失败: {e}"
+
+    def query_top_score_stocks(limit: int = 20, signal_filter: str = "") -> str:
+        """按技术评分从高到低查询个股量化分析结果，可选按信号过滤。"""
+        try:
+            from src.db.engine import get_db_session
+            from src.db.mappers.analysis_mapper import AnalysisMapper
+            mapper = AnalysisMapper()
+            with get_db_session() as session:
+                rows = mapper.get_top_by_score(
+                    session,
+                    limit=limit,
+                    signal_filter=signal_filter.upper() if signal_filter else None,
+                )
+            if not rows:
+                return "暂无量化分析数据。"
+            lines = [
+                f"{r.stock_code} {r.stock_name}  评分:{r.tech_score}  信号:{r.signal}  风险:{r.risk_level}  价格:{r.price}"
+                for r in rows
+            ]
+            title = f"技术评分 TOP{len(lines)}"
+            if signal_filter:
+                title += f"（信号:{signal_filter}）"
+            return f"{title}：\n" + "\n".join(lines)
+        except Exception as e:
+            logger.error(f"query_top_score_stocks 失败: {e}")
+            return f"查询失败: {e}"
+
     return [
         StructuredTool.from_function(
             func=get_stock_analysis,
@@ -214,6 +270,25 @@ def create_tools(db):
                 "适合查询近期发生的事件、政策变动、公司公告等本地数据库没有的内容。"
             ),
             args_schema=SearchQueryInput,
+        ),
+        StructuredTool.from_function(
+            func=query_stocks_by_signal,
+            name="query_stocks_by_signal",
+            description=(
+                "按买卖信号查询所有个股的量化分析结果，按评分从高到低排列。"
+                "signal 可选：STRONG_BUY（强烈买入）/ BUY（买入）/ HOLD（持有）/ SELL（卖出）/ STRONG_SELL（强烈卖出）。"
+                "适合问「现在有哪些强烈买入信号的股票」。"
+            ),
+            args_schema=SignalQueryInput,
+        ),
+        StructuredTool.from_function(
+            func=query_top_score_stocks,
+            name="query_top_score_stocks",
+            description=(
+                "按技术评分从高到低查询个股量化分析结果，可选按信号过滤。"
+                "适合问「技术评分最高的股票有哪些」「评分最高的买入信号股票」。"
+            ),
+            args_schema=TopScoreInput,
         ),
         *_load_mcp_tools(),
     ]

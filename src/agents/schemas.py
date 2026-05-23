@@ -7,9 +7,11 @@ class AgentState(TypedDict):
     task: str                       # 用户输入的初始任务
     hot_topics: List[str]           # 搜集到的【机会】热点主题 (Good)
     bad_topics: List[str]           # 搜集到的【风险】预警主题 (Bad)
-    news:str                        # 新闻材料
+    news: str                       # 新闻材料（国际宏观新闻摘要）
+    market_sentiment: str           # 大盘情绪分析（LLM 基于实时数据的判断）
+    international_news: str         # 国际宏观新闻原始文本（供下游节点二次使用）
     target_codes: List[str]         # 映射出的股票代码
-    stock_data: List[Dict]          # 获取到的详细量价数据
+    stock_data: List[Dict]          # 获取到的详细量化数据
     final_report: str
 
 class Agent_Stock_State(TypedDict):

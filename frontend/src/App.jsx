@@ -8,11 +8,13 @@ import AiAnalysisDashboard from './pages/AiAnalysisDashboard'
 import BlogSources from './pages/BlogSources'
 import ChatPage from './pages/ChatPage'
 import PortfolioPage from './pages/PortfolioPage'
+import HomePage from './pages/HomePage'
 import { Layout, Menu, theme, Grid, Drawer, Button } from 'antd'
 import {
   DashboardOutlined,
   StockOutlined,
   LogoutOutlined,
+  HomeOutlined,
   BulbOutlined,
   ReadOutlined,
   MenuOutlined,
@@ -36,13 +38,14 @@ const NavMenu = ({ onClick }) => {
 
   const getSelectedKey = () => {
     const path = location.pathname
+    if (path.startsWith('/home')) return ['0']
     if (path.startsWith('/dashboard')) return ['1']
     if (path.startsWith('/stocks')) return ['2']
     if (path.startsWith('/ai-analysis')) return ['3']
     if (path.startsWith('/blog-sources')) return ['4']
     if (path.startsWith('/chat')) return ['5']
     if (path.startsWith('/portfolio')) return ['6']
-    return ['1']
+    return ['0']
   }
 
   const handleLogout = () => {
@@ -52,6 +55,9 @@ const NavMenu = ({ onClick }) => {
 
   return (
     <Menu theme="dark" selectedKeys={getSelectedKey()} mode="inline" onClick={onClick}>
+      <Menu.Item key="0" icon={<HomeOutlined />}>
+        <Link to="/home">主页</Link>
+      </Menu.Item>
       <Menu.Item key="1" icon={<DashboardOutlined />}>
         <Link to="/dashboard">仪表盘</Link>
       </Menu.Item>
@@ -117,13 +123,14 @@ const MainLayout = () => {
             }}
           >
             <Routes>
+              <Route path="/home" element={<HomePage />} />
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/stocks" element={<StockManagement />} />
               <Route path="/ai-analysis" element={<AiAnalysisDashboard />} />
               <Route path="/blog-sources" element={<BlogSources />} />
               <Route path="/chat" element={<ChatPage />} />
               <Route path="/portfolio" element={<PortfolioPage />} />
-              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+              <Route path="*" element={<Navigate to="/home" replace />} />
             </Routes>
           </div>
         </Content>

@@ -110,6 +110,14 @@ export const getAiAnalysisHistory = async (stockCode = null, page = 1, pageSize 
   return response.data;
 };
 
+// ===== 持仓 =====
+export const getPortfolios = () => api.get('/portfolio')
+
+// ===== 主页数据 =====
+export const getMarketIndices = () => api.get('/market/indices')
+export const getDailyPicks = (days = 1) => api.get('/market/daily-picks', { params: { days } })
+export const getMarketNews = (limit = 20) => api.get('/market/news', { params: { limit } })
+
 // ===== 博主管理 =====
 export const getBlogSources = () => api.get('/blog-sources')
 export const addBlogSource = (name, url, platform) => api.post('/blog-sources', { name, url, platform })

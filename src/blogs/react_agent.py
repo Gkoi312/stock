@@ -277,19 +277,35 @@ def _build_graph(llm, tools: list):
         if not any(isinstance(m, SystemMessage) for m in messages):
             messages = [SystemMessage(content=SYSTEM_PROMPT)] + messages
 
-        # 压缩已用过的 get_all_sector_names 结果
-        last_msg = messages[-1]
+        # 压缩非最后一条的工具结果，减少 context 长度
+        last_tool_msg = next(
+            (m for m in reversed(messages) if isinstance(m, ToolMessage)), None
+        )
         compressed = []
         for msg in messages:
             if (
                 isinstance(msg, ToolMessage)
-                and msg.name == "get_all_sector_names"
-                and msg is not last_msg
+                and msg is not last_tool_msg
                 and not msg.content.startswith("[已压缩]")
             ):
-                count = msg.content.count("、") + 1
+                name = msg.name or ""
+                if name == "get_all_sector_names":
+                    summary = f"板块名称列表已获取，共 {msg.content.count('、') + 1} 个板块"
+                elif name == "get_sector_stocks_analysis":
+                    count = msg.content.count("\n")
+                    summary = f"板块个股分析已获取，共约 {count} 条记录"
+                elif name == "get_stock_technical_history":
+                    first_line = msg.content.split("\n")[0][:60]
+                    summary = f"技术面分析已完成：{first_line}"
+                elif name == "get_stock_db_analysis":
+                    first_line = msg.content.split("\n")[0][:60]
+                    summary = f"量化分析数据已获取：{first_line}"
+                elif name == "get_stock_status":
+                    summary = msg.content[:80]
+                else:
+                    summary = msg.content[:100]
                 msg = ToolMessage(
-                    content=f"[已压缩] 板块名称列表已获取，共 {count} 个板块",
+                    content=f"[已压缩] {summary}",
                     tool_call_id=msg.tool_call_id,
                     name=msg.name,
                 )

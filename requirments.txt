@@ -55,3 +55,7 @@ nemoguardrails
 # LLM 链路追踪
 arize-phoenix
 openinference-instrumentation-langchain
+
+#redis
+
+redis

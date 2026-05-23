@@ -61,28 +61,54 @@ class QuantScheduler:
         logger.info(f"成功加载 {len(self.stock_pool)} 只股票到监控列表。")
 
     def get_historical_data(self, stock_code: str, days: int = 365, thread_id: int = 0) -> pd.DataFrame:
-        """获取历史数据"""
+        """获取历史数据（优先读 Redis 缓存，未命中再查 DB / 外部接口）"""
+        from src.cache.redis_client import get_redis
+        r = get_redis()
+        cache_key = f"hist:{stock_code}:{days}"
+
+        # 1. Redis 命中直接返回
+        if r:
+            cached = r.get(cache_key)
+            if cached:
+                try:
+                    df = pd.read_json(cached)
+                    df.index = pd.to_datetime(df.index)
+                    df.sort_index(inplace=True)
+                    logger.info(f"线程{thread_id}: Redis缓存命中 {stock_code} ({len(df)}条)")
+                    return df
+                except Exception:
+                    r.delete(cache_key)
+
+        # 2. 查 DB
         db_data = self.db.get_stock_indicators_history(stock_code, days)
         if not db_data.empty and len(db_data) >= 60:
-            logger.info(f"线程{thread_id}: 从数据库加载{stock_code}历史数据: {len(db_data)}天")
+            logger.info(f"线程{thread_id}: 从数据库加载{stock_code}历史数据: {len(db_data)}条")
+            if r:
+                r.setex(cache_key, 8 * 3600, db_data.to_json())
             return db_data
 
-        # 批量任务期间 baostock 已统一登录，直接查询
+        # 3. baostock 兜底
         if getattr(self, '_baostock_active', False):
             logger.info(f"线程{thread_id}: 数据库数据不足，从baostock获取{stock_code}历史数据")
             df = fetch_baostock_batch_item(stock_code, days)
             if not df.empty:
                 saved_count = self.db.save_historical_data(stock_code, df)
                 logger.info(f"线程{thread_id}: 保存{stock_code}基础数据到数据库: {saved_count}条")
-                return self.db.get_stock_indicators_history(stock_code, days)
+                result = self.db.get_stock_indicators_history(stock_code, days)
+                if r and not result.empty:
+                    r.setex(cache_key, 8 * 3600, result.to_json())
+                return result
 
-        # 降级到东方财富
+        # 4. 降级到东方财富
         logger.info(f"线程{thread_id}: 数据库数据不足，从东方财富获取{stock_code}历史数据")
         eastmoney_data = get_historical_data_from_eastmoney(stock_code, days, self._get_session(thread_id))
         if not eastmoney_data.empty:
             saved_count = self.db.save_historical_data(stock_code, eastmoney_data)
             logger.info(f"线程{thread_id}: 保存{stock_code}基础数据到数据库: {saved_count}条")
-            return self.db.get_stock_indicators_history(stock_code, days)
+            result = self.db.get_stock_indicators_history(stock_code, days)
+            if r and not result.empty:
+                r.setex(cache_key, 8 * 3600, result.to_json())
+            return result
         return pd.DataFrame()
 
     def analyze_single_stock(self, stock_code: str, thread_id: int = 0) -> Tuple[str, Dict]:
@@ -94,6 +120,7 @@ class QuantScheduler:
                 return stock_code, {'error': '无法获取实时数据'}
 
             # 1. 将今天的实时 OHLCV 先写入 DB（upsert），作为当日 K 线行
+            from src.cache.redis_client import get_redis
             today = datetime.now().date()
             today_df = pd.DataFrame([{
                 'open': realtime['open'], 'high': realtime['high'],
@@ -101,6 +128,9 @@ class QuantScheduler:
                 'volume': realtime['volume'],
             }], index=[pd.Timestamp(today)])
             self.db.save_historical_data(stock_code, today_df)
+            # 写入新数据后让缓存失效，下次 get_historical_data 重建
+            if r := get_redis():
+                r.delete(f"hist:{stock_code}:120")
 
             # 2. 拉历史数据（含今天刚写入的行）
             historical = self.get_historical_data(stock_code, 120, thread_id)
@@ -362,13 +392,39 @@ class QuantScheduler:
             return
         self.run_analysis_task()
 
+    def _fetch_indices_task(self):
+        """定时抓取大盘指数快照（仅交易时间，每30分钟）"""
+        if not self.is_trading_hours():
+            return
+        try:
+            from src.application.market.market_application import fetch_and_save_indices
+            n = fetch_and_save_indices()
+            logger.info(f"大盘指数快照已更新: {n} 条")
+        except Exception as e:
+            logger.error(f"_fetch_indices_task 失败: {e}")
+
+    def _fetch_news_task(self):
+        """定时抓取热点新闻（09:00 / 12:00 / 17:00 / 23:00 精确触发）"""
+        try:
+            from src.application.news.news_application import news_app
+            n = news_app.fetch_and_save()
+            logger.info(f"热点新闻已更新: {n} 条")
+        except Exception as e:
+            logger.error(f"_fetch_news_task 失败: {e}")
+
     def start(self):
         """启动调度器"""
         self.is_running = True
         logger.info("量化调度器启动")
         interval = self.config.get('scheduler_config', {}).get('analysis_interval', 30)
         schedule.every(interval).minutes.do(self._scheduled_task)
+        schedule.every(30).minutes.do(self._fetch_indices_task)
+        schedule.every().day.at("09:00").do(self._fetch_news_task)
+        schedule.every().day.at("12:00").do(self._fetch_news_task)
+        schedule.every().day.at("17:00").do(self._fetch_news_task)
+        schedule.every().day.at("23:00").do(self._fetch_news_task)
         self._scheduled_task()
+        self._fetch_indices_task()
         while self.is_running:
             schedule.run_pending()
             time.sleep(1)
