@@ -14,7 +14,12 @@ from src.database import MySQLDatabase
 
 logger = logging.getLogger(__name__)
 
-SYSTEM_PROMPT = """你是一名拥有丰富经验的 A 股量化投资助手，专注于股票技术分析、板块研究和市场情绪判断。
+def _build_system_prompt() -> str:
+    from datetime import datetime
+    today = datetime.now().strftime("%Y年%m月%d日")
+    return f"""你是一名拥有丰富经验的 A 股量化投资助手，专注于股票技术分析、板块研究和市场情绪判断。
+
+当前日期：{today}
 
 你可以帮助用户：
 - 分析个股的量化分析结论（技术信号、评分、风险等级）
@@ -22,14 +27,12 @@ SYSTEM_PROMPT = """你是一名拥有丰富经验的 A 股量化投资助手，�
 - 分析技术指标历史趋势
 - 解读市场整体多空格局
 - 分析最新博主观点摘要
-- 联网检索金融市场新闻
+- 联网检索金融市场新闻（调用新闻工具时，请以当前日期为基准筛选近期内容）
 
 回答要求：
 - 语言简洁专业，结论明确
 - 涉及具体数据时直接给出，不要模糊表达
 - 不确定的内容直接说明，不要猜测
-
-
 """
 
 MAX_TOOL_ROUNDS = 5
@@ -102,7 +105,7 @@ def chat_stream(
     llm = _get_llm(model)
     tool_llm = _get_tool_llm(model)
 
-    messages = [SystemMessage(content=SYSTEM_PROMPT)] + history + [HumanMessage(content=message)]
+    messages = [SystemMessage(content=_build_system_prompt())] + history + [HumanMessage(content=message)]
 
     # ── 初始化工具 ──
     tools = []
@@ -131,9 +134,15 @@ def chat_stream(
                     break
                 tool_messages.append(response)
 
-                for tc in response.tool_calls[:MAX_TOOL_CALLS_PER_ROUND]:
+                for i, tc in enumerate(response.tool_calls):
                     name = tc["name"]
                     args = tc.get("args", {})
+
+                    # 超出每轮限制的 tool call 补占位 ToolMessage，避免 API 报错
+                    if i >= MAX_TOOL_CALLS_PER_ROUND or total_tool_calls >= MAX_TOOL_CALLS_TOTAL:
+                        tool_messages.append(ToolMessage(content="已跳过（超出本轮调用限制）", tool_call_id=tc["id"]))
+                        continue
+
                     label = _TOOL_LABELS.get(name, name)
                     arg_hint = "、".join(str(v) for v in args.values()) if args else ""
                     yield {"type": "tool_call", "content": f"{label}{' · ' + arg_hint if arg_hint else ''}"}
@@ -150,8 +159,6 @@ def chat_stream(
                     tool_messages.append(ToolMessage(content=str(result), tool_call_id=tc["id"]))
                     tool_results.append(f"[{name}]\n{result}")
                     total_tool_calls += 1
-                    if total_tool_calls >= MAX_TOOL_CALLS_TOTAL:
-                        break
 
                 if total_tool_calls >= MAX_TOOL_CALLS_TOTAL:
                     break
@@ -159,7 +166,7 @@ def chat_stream(
         # ── 阶段二：流式输出（思考 LLM，干净消息列表）──
         if tool_results:
             tool_context = "\n\n".join(tool_results)
-            stream_messages = [SystemMessage(content=SYSTEM_PROMPT)] + history + [
+            stream_messages = [SystemMessage(content=_build_system_prompt())] + history + [
                 HumanMessage(content=f"{message}\n\n---\n以下是工具查询到的数据，请基于此给出分析：\n{tool_context}")
             ]
         else:

@@ -133,13 +133,17 @@ def get_llm_by_provider(provider: str):
     根据 provider 名称返回对应的 LLM 实例
     可选值: 'doubao', 'deepseek', 'gemini'
     """
-    provider = provider.lower() if provider else "doubao"
+    provider = provider.lower() if provider else "deepseek-v4-pro"
     if provider == "gemini":
         return get_gemini_llm()
+    elif provider == "deepseek-v4-pro":
+        return get_deepseek_v4_llm()
     elif provider == "deepseek":
         return get_deepseek_llm()
-    else:
+    elif provider == "doubao":
         return get_doubao_llm()
+    else:
+        return get_deepseek_v4_llm()
 
 # ============================================================
 # 导出实例

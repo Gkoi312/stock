@@ -1,24 +1,43 @@
 # 全来量化分析系统
 
-基于 AI 的量化分析平台，支持 A股、美股、港股多市场数据，集成多 Agent 协作分析、博主监控与实时推送。
+基于多 Agent 协作的 A股智能分析平台。集成实时行情、技术指标、财经新闻、博主观点、AI 辩论与持仓管理，支持流式对话与 WebSocket 实时推送。
+
+---
 
 ## 系统架构
 
 ```
 quanlai/
-├── app.py                      # Flask 后端主服务入口
-├── main.py                     # 备用入口
-├── config/                     # 全局配置
-│   ├── mysql_config.py         # 数据库连接
-│   ├── email_config.py         # 邮件服务
-│   ├── scheduler_config.py     # 任务调度
-│   └── register_config.py      # 注册配置
-├── frontend/                   # React 前端
-├── src/                        # 后端核心
-│   ├── agents/                 # AI Agent 系统
-│   └── blogs/                  # 博主分析系统
-└── *.sql                       # 数据库建表脚本
+├── app.py               # 主服务 (Flask + SocketIO, port 5000)
+├── quant_server.py      # 量化调度服务 (Flask, port 5001)
+├── blog_server.py       # 博主分析服务 (独立进程)
+├── config/              # 全局配置
+│   ├── mysql_config.py
+│   ├── email_config.py
+│   ├── scheduler_config.py
+│   ├── redis_config.py
+│   └── register_config.py
+├── frontend/            # React 前端
+├── src/                 # 后端核心
+│   ├── agents/          # AI Agent 系统
+│   ├── blogs/           # 博主分析系统
+│   ├── application/     # 应用层 (DDD)
+│   ├── domain/          # 领域层 (DDD)
+│   ├── infrastructure/  # 基础设施层 (DDD)
+│   ├── db/              # 数据库模型与 Mapper
+│   ├── cache/           # Redis 客户端
+│   ├── guardrails/      # 内容安全
+│   └── utils/           # 工具类
+└── *.sql                # 数据库建表/迁移脚本
 ```
+
+### 三个独立进程
+
+| 进程 | 入口 | 端口 | 职责 |
+|------|------|------|------|
+| 主服务 | `app.py` | 5000 | REST API、WebSocket、用户认证 |
+| 量化服务 | `quant_server.py` | 5001 | 定时技术指标计算、分析调度 |
+| 博主服务 | `blog_server.py` | — | 博主内容抓取、AI 观点解析、邮件推送 |
 
 ---
 
@@ -26,105 +45,202 @@ quanlai/
 
 ### 前端 (`frontend/`)
 
-基于 **React 18 + Vite** 构建，UI 库使用 Ant Design，通过 Socket.io 接收实时推送。
+React 18 + Vite + Ant Design，WebSocket 实时接收分析推送。
 
 ```
 frontend/src/
 ├── components/
-│   ├── LoginForm.jsx           # 登录组件
-│   └── RegisterForm.jsx        # 注册组件
+│   ├── KlineChart.jsx          # K 线图组件 (ECharts)
+│   ├── LoginForm.jsx
+│   └── RegisterForm.jsx
 ├── pages/
-│   ├── Dashboard.jsx           # 主仪表盘
-│   ├── AiAnalysisDashboard.jsx # AI 分析面板
-│   ├── StockManagement.jsx     # 股票管理
-│   └── BlogSources.jsx         # 博主来源管理
+│   ├── Dashboard.jsx           # 主仪表盘：监控股票 + 技术指标总览
+│   ├── AiAnalysisDashboard.jsx # AI 深度分析面板
+│   ├── StockManagement.jsx     # 股票池管理（增删改、板块绑定）
+│   ├── PortfolioPage.jsx       # 持仓管理 + AI 操作建议
+│   ├── BlogSources.jsx         # 博主来源管理
+│   └── ChatPage.jsx            # 流式 AI 对话（含思考链折叠展示）
 └── services/
-    └── api.js                  # 前端 API 请求层
+    └── api.js                  # 统一 API 请求层
 ```
 
 ---
 
-### 后端 (`src/`)
+### 主服务 API (`app.py`)
 
-Flask + Flask-SocketIO 提供 REST API 与 WebSocket 服务。
+Flask + Flask-SocketIO，JWT 鉴权，所有业务接口均挂载于 `/api/`。
+
+**认证**
+- `POST /api/register` — 用户注册（需注册码）
+- `POST /api/login` — 登录，返回 JWT Token
+
+**股票管理**
+- `GET/POST /api/stocks` — 查询/添加监控股票（添加后异步获取板块并触发量化分析）
+- `DELETE /api/stocks/<code>` — 软删除
+- `GET /api/stocks/<code>/kline` — K 线历史数据
+- `GET /api/sectors` — 所有板块列表
+- `PUT /api/stocks/<code>/sector` — 修改股票板块归属
+
+**AI 分析**
+- `GET /api/analysis/latest` — 最新技术指标分析汇总
+- `POST /api/analysis/ai/stock` — 触发单股 AI 深度分析（多 Agent 辩论，含 Socket.IO 进度推送）
+- `GET /api/analysis/ai/stock/history` — AI 分析历史（分页）
+- `GET /api/analysis/ai/stock/detail/<id>` — 分析过程详情
+- `GET /api/stocks/<code>/daily-analysis` — 某股票每日分析记录
+
+**对话**
+- `POST /api/chat` — 流式 AI 对话（SSE，支持多模型）
+- `GET /api/chat/sessions` — 会话列表
+- `GET /api/chat/sessions/<id>/messages` — 会话历史消息
+- `DELETE /api/chat/session` — 删除会话
+
+**持仓管理**
+- `GET/POST /api/portfolio` — 查询/创建账户
+- `PUT /api/portfolio/<id>/funds` — 更新可用资金
+- `POST /api/portfolio/<id>/holdings` — 新增/更新持仓
+- `DELETE /api/portfolio/<id>/holdings/<code>` — 删除持仓
+- `DELETE /api/portfolio/<id>` — 删除账户
+- `GET /api/advisor/stream` — AI 操作建议（SSE 流式，Plan-Execute 模式）
+
+**博主管理**
+- `GET/POST /api/blog-sources` — 查询/新增博主来源
+- `PUT/DELETE /api/blog-sources/<id>` — 编辑/删除博主来源
+- `GET /api/blog-posts` — 最新博主文章列表
+
+**内部回调**
+- `POST /api/internal/notify-analysis-complete` — 量化分析完成，触发 Socket.IO 推送
+- `POST /api/internal/alert` — 系统告警，发送邮件
+- `POST /api/internal/blog-done` — 博主分析完成，发送邮件摘要
+
+---
+
+### 量化调度服务 (`quant_server.py` + `src/scheduler.py`)
+
+`QuantScheduler` 定时运行技术指标计算，支持手动触发单股分析。
+
+- 使用 baostock / akshare / 东方财富 获取历史与实时行情
+- `TechnicalAnalyzer` 计算 MA / MACD / RSI / KDJ / 布林带等指标
+- 并发线程池处理多只股票，结果写入 MySQL
+- 分析完成后回调主服务 `/api/internal/notify-analysis-complete`
+
+---
+
+### AI Agent 系统 (`src/agents/`)
+
+基于 **LangGraph** 构建，支持多模型（DeepSeek V4 / DeepSeek V4 Flash 1M / Gemini / Doubao）。
+
+#### 1. 个股深度分析 (`run_stock_agent.py`)
 
 ```
-src/
-├── database.py                 # 数据库交互封装（MySQL）
-├── data_fetcher.py             # 多源数据抓取
-├── scheduler.py                # APScheduler 定时任务
-├── technical_analysis.py       # 技术指标分析
-├── email_sender.py             # 自动化邮件通知
-└── visualizer.py               # 数据可视化处理
+AgentState 流水线:
+ 行情获取 → 新闻采集（五路并行）→ 技术分析 → 多轮 AI 辩论 → 最终报告
+```
+
+**辩论机制** (`nodes/battle.py`)：做多方与做空方各持观点，裁判综合置信度决定是否继续辩论（最多 `max_rounds` 轮），输出结构化 JSON 结论。
+
+状态字段：`Agent_Stock_State`
+```python
+stock_code / target_code    # 股票代码与板块
+stock_data / history_records / news
+bull_view / bear_view       # 当轮多空观点
+judge_report / technical_view
+debate_round / max_rounds / debate_history / debate_continue / debate_confidence
+final_report
+```
+
+#### 2. 新闻采集节点 (`nodes/news_collector.py`)
+
+五路并发 IO：
+1. `get_market_breadth_data()` — 大盘涨跌家数、成交量
+2. `get_sector_fund_flows()` — 行业板块资金流向（AKShare）
+3. `get_concept_movers()` — 概念板块涨跌（AKShare）
+4. `get_cls_news()` — 财联社实时电报
+5. `get_recent_blog_insights()` — 本地博主 AI 分析摘要
+
+LLM 作为合成器，提取三方（资金 + 新闻 + 博主）共同印证的热点与风险。
+
+#### 3. 对话 Agent (`src/agents/chat/`)
+
+ReAct 模式，带工具调用（行情查询、技术指标、新闻检索等），流式 SSE 输出，支持多会话持久化。
+
+#### 4. 操作建议 Agent (`src/agents/advisor/`)
+
+Plan-Execute + Replanner 架构：
+- `planner.py` — 生成分析步骤计划
+- `executor.py` — 逐步执行（查询持仓、行情、新闻、技术指标）
+- `replanner.py` — 根据执行结果动态调整计划
+- `synthesizer.py` — 最终合成操作建议（分空仓/轻仓/重仓场景）
+- 最大步骤上限：12 步
+
+---
+
+### 数据流层 (`src/agents/dataflows/`)
+
+多数据源适配，三市场覆盖，多级缓存。
+
+```
+providers/
+├── china/    akshare · tushare · baostock · 东方财富
+├── us/       yfinance · finnhub · alpha_vantage
+└── hk/       港股行情
+
+cache/
+├── file_cache.py          文件缓存
+├── db_cache.py            MySQL 缓存
+├── mongodb_cache_adapter  MongoDB 缓存
+├── adaptive.py            自适应缓存策略
+└── integrated.py          统一缓存入口
+
+news/
+├── cls_news.py            财联社电报
+├── chinese_finance.py     大盘数据（东方财富）
+├── realtime_news.py       实时个股新闻
+├── google_news.py         Google News
+├── reddit.py              Reddit 社区情绪
+├── blog_insights.py       博主观点摘要
+└── sector_flows.py        板块/概念资金流向
+
+technical/
+└── stockstats.py          基于 stockstats 的指标计算
 ```
 
 ---
 
-### 量化分析器 (`src/agents/dataflows/`)
+### 博主分析系统 (`src/blogs/` + `blog_server.py`)
 
-多数据源适配层，支持中国、美国、香港三大市场，带缓存与故障切换。
-
-```
-src/agents/dataflows/
-├── stock_api.py                # 统一行情接口
-├── stock_data_service.py       # 行情数据服务
-├── data_source_manager.py      # 数据源管理与切换
-├── optimized_china_data.py     # A股优化数据获取
-├── providers/
-│   ├── china/                  # A股: akshare / tushare / baostock
-│   ├── us/                     # 美股: yfinance / finnhub / alpha_vantage
-│   └── hk/                     # 港股数据源
-├── cache/
-│   ├── adaptive.py             # 自适应缓存
-│   ├── db_cache.py             # 数据库缓存
-│   ├── file_cache.py           # 文件缓存
-│   ├── integrated.py           # 集成缓存层
-│   └── mongodb_cache_adapter.py
-├── news/
-│   ├── realtime_news.py        # 实时新闻
-│   ├── chinese_finance.py      # 财经新闻（东方财富等）
-│   ├── google_news.py          # Google News
-│   ├── reddit.py               # Reddit 社区情绪
-│   ├── blog_insights.py        # 博主观点汇总
-│   └── sector_flows.py         # 板块资金流向
-└── technical/
-    └── stockstats.py           # 技术指标计算
-```
-
----
-
-### Agent 分析器 (`src/agents/`)
-
-基于 **LangGraph** 的多节点工作流，支持多模型（OpenAI / DeepSeek / Gemini）协作分析。
-
-```
-src/agents/
-├── graph.py                    # LangGraph 工作流图定义
-├── schemas.py                  # 数据模型与状态定义
-├── agent_config.py             # 模型与 API 配置
-├── run_stock_agent.py          # Agent 运行入口
-└── nodes/
-    ├── get_stock_data.py       # 节点: 获取行情数据
-    ├── news_collector.py       # 节点: 新闻采集
-    ├── technical.py            # 节点: 技术分析
-    ├── analyst.py              # 节点: AI 综合分析
-    └── battle.py               # 节点: 多代理辩论/博弈
-```
-
-**分析流程：** 获取行情 → 采集新闻 → 技术分析 → AI 分析 → 多代理辩论 → 输出结论
-
----
-
-### 博主分析器 (`src/blogs/`)
-
-监控财经博主动态，自动抓取、解析并推送关键观点。
+独立进程，定时抓取博主内容，AI 解码为结构化操作指南，邮件推送。
 
 ```
 src/blogs/
-├── fetcher.py                  # 博主内容抓取
-├── agent.py                    # AI 观点提取与分析
-└── scheduler.py                # 定时监控调度
+├── fetcher.py             博主内容爬取（支持多平台）
+├── opinion_extractor.py   观点提取
+├── react_agent.py         LangGraph ReAct Agent
+│                          工具集: 数据库技术分析 + 实时新闻 + Web 搜索
+├── analysis_service.py    批量分析服务
+├── agent.py               分析协调器
+└── scheduler.py           定时调度
 ```
+
+分析报告结构：核心观点 → 观点细分（含个股论据）→ 市场对比（实际盘面印证）→ 操作建议（空仓/轻仓/重仓分场景）→ 关键验证信号。
+
+---
+
+### 领域层架构 (`src/domain/`, `src/application/`, `src/infrastructure/`)
+
+采用 DDD 分层：
+
+| 层 | 路径 | 内容 |
+|----|------|------|
+| 领域层 | `src/domain/` | Chat / Portfolio / Sector 领域实体、值对象、仓储接口 |
+| 应用层 | `src/application/` | ChatApplication、PortfolioApplication、StockApplication |
+| 基础设施层 | `src/infrastructure/` | MySQL 仓储实现、MCP 客户端、搜索适配器 |
+| 数据库 | `src/db/` | SQLAlchemy 模型 + Mapper（analysis / blog / chat / sector / stock）|
+
+---
+
+### 内容安全 (`src/guardrails/`)
+
+`guard.py` 对用户输入和 AI 输出进行安全过滤，防止投资建议越界。
 
 ---
 
@@ -132,21 +248,61 @@ src/blogs/
 
 | 层级 | 技术 |
 |------|------|
-| 前端 | React 18, Vite, Ant Design, Socket.io, Axios |
-| 后端 | Flask, Flask-SocketIO, APScheduler |
-| AI | LangGraph, LangChain, OpenAI, DeepSeek, Gemini |
-| 数据 | akshare, tushare, baostock, yfinance, finnhub |
-| 存储 | MySQL, MongoDB（缓存） |
+| 前端 | React 18, Vite, Ant Design, ECharts, Socket.io-client, Axios |
+| 后端 | Flask, Flask-SocketIO, Flask-Bcrypt, APScheduler |
+| AI 框架 | LangGraph, LangChain |
+| LLM | DeepSeek V4, DeepSeek V4 Flash 1M, Gemini, Doubao |
+| 数据源 | akshare, tushare, baostock, yfinance, finnhub, alpha_vantage |
+| 存储 | MySQL (主库), Redis (会话/缓存) |
+| 链路追踪 | Arize Phoenix (本地 UI: http://localhost:6006) |
+| 认证 | JWT (x-access-token header) |
+
+---
 
 ## 快速启动
 
+### 环境准备
+
 ```bash
-# 后端
+# 安装 Python 依赖
 pip install -r requirments.txt
+
+# 复制并配置 config/ 下各配置文件
+cp config/mysql_config.example.py config/mysql_config.py
+# 配置 MySQL、邮件、Redis、注册码等
+
+# 初始化数据库
+mysql -u root -p < init.sql
+```
+
+### 启动服务
+
+```bash
+# 进程 1: 主服务 (port 5000)
 python app.py
 
-# 前端
+# 进程 2: 量化调度服务 (port 5001)
+python quant_server.py
+
+# 进程 3: 博主分析服务
+python blog_server.py
+```
+
+### 启动前端
+
+```bash
 cd frontend
 npm install
 npm run dev
+# 访问 http://localhost:5173
+```
+
+### 单次测试运行
+
+```bash
+# 手动触发一次全量分析（不启动定时调度）
+python quant_server.py test
+```
+
+---
 ```

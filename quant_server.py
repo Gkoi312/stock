@@ -58,7 +58,7 @@ def main():
             logging.error(f"Test run failed: {e}", exc_info=True)
     else:
         api_thread = threading.Thread(
-            target=lambda: api_app.run(host='0.0.0.0', port=QUANT_API_PORT, use_reloader=False),
+            target=lambda: api_app.run(host='127.0.0.1', port=QUANT_API_PORT, use_reloader=False),
             daemon=True,
         )
         api_thread.start()
