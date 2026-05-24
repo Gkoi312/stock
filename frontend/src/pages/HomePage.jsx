@@ -62,6 +62,46 @@ const IndexPanel = ({ data, loading }) => (
 
 const PAGE_SIZE = 5;
 
+const NewsItem = ({ n }) => {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '10px 0' }}>
+      <Text type="secondary" style={{ fontSize: 12, minWidth: 36, paddingTop: 2 }}>{n.pub_time || ''}</Text>
+      <div style={{ flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+          <Tag style={{ margin: 0, fontSize: 11 }}>{n.source}</Tag>
+          {n.is_hot && <Badge status="processing" text={<span style={{ fontSize: 11, color: '#fa8c16' }}>热</span>} />}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+          <Text style={{ fontSize: 13, lineHeight: '1.5', flex: 1 }}>{n.title}</Text>
+          {n.content && (
+            <Text
+              type="secondary"
+              style={{ fontSize: 11, cursor: 'pointer', whiteSpace: 'nowrap', marginTop: 2 }}
+              onClick={() => setExpanded(v => !v)}
+            >
+              {expanded ? '收起' : '展开'}
+            </Text>
+          )}
+        </div>
+        {expanded && n.content && (
+          <div style={{
+            marginTop: 6,
+            fontSize: 12,
+            color: '#555',
+            lineHeight: '1.7',
+            background: '#f6f8fa',
+            borderRadius: 6,
+            padding: '8px 10px',
+          }}>
+            {n.content}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const NewsPanel = ({ data, loading }) => {
   const [page, setPage] = useState(1);
   const pageData = data.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -79,16 +119,7 @@ const NewsPanel = ({ data, loading }) => {
         )}
         {pageData.map((n, i) => (
           <div key={n.id || i}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8, padding: '10px 0' }}>
-              <Text type="secondary" style={{ fontSize: 12, minWidth: 36, paddingTop: 2 }}>{n.pub_time || ''}</Text>
-              <div style={{ flex: 1 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
-                  <Tag style={{ margin: 0, fontSize: 11 }}>{n.source}</Tag>
-                  {n.is_hot && <Badge status="processing" text={<span style={{ fontSize: 11, color: '#fa8c16' }}>热</span>} />}
-                </div>
-                <Text style={{ fontSize: 13, lineHeight: '1.5' }}>{n.title}</Text>
-              </div>
-            </div>
+            <NewsItem n={n} />
             {i < pageData.length - 1 && <Divider style={{ margin: 0 }} />}
           </div>
         ))}

@@ -293,8 +293,8 @@ class QuantScheduler:
                         logger.error(f"处理{stock_code}结果时出错: {e}")
                         all_results[stock_code] = {'error': str(e)}
 
-            if all_results:
-                send_email_report(self.config['email_config'], all_results, charts)
+            # if all_results:
+            #     send_email_report(self.config['email_config'], all_results, charts)
 
             self.analysis_count += 1
             self.last_run_time = datetime.now()
