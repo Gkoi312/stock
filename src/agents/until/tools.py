@@ -43,6 +43,10 @@ class SearchQueryInput(BaseModel):
     query: str = Field(description="搜索关键词，如 '贵州茅台 最新消息'、'新能源板块政策'、'A股市场情绪'")
 
 
+class ConceptsInput(BaseModel):
+    concepts: str = Field(description="逗号分隔的模糊概念关键词，如 'AI算力,新能源' 或 '半导体'")
+
+
 def _fmt_analysis_row(row: dict) -> str:
     indicators = {}
     try:
@@ -208,6 +212,35 @@ def create_tools(db):
             logger.error(f"query_stocks_by_signal 失败: {e}")
             return f"查询失败: {e}"
 
+    def get_stocks_by_concepts(concepts: str) -> str:
+        """根据一个或多个模糊概念/板块关键词，返回「板块-股票代码-股票名称」列表，每个板块取成交量最高的前3只。"""
+        concept_list = [c.strip() for c in concepts.split(",") if c.strip()]
+        if not concept_list:
+            return "请提供至少一个概念关键词"
+        try:
+            from src.db.engine import get_db_session
+            from src.db.mappers.sector_mapper import SectorMapper
+            mapper = SectorMapper()
+            with get_db_session() as session:
+                rows = mapper.get_top_stocks_by_concepts(session, concept_list, top_n=3)
+        except Exception as e:
+            logger.error(f"get_stocks_by_concepts 失败: {e}")
+            return f"查询失败: {e}"
+
+        if not rows:
+            return f"未找到与「{concepts}」匹配的板块"
+
+        sector_map: dict = {}
+        for row in rows:
+            sector_map.setdefault(row["sector_name"], []).append(
+                f"{row['stock_code']} {row['stock_name']}"
+            )
+        lines = [
+            f"板块：{sname} | " + "、".join(stocks)
+            for sname, stocks in sector_map.items()
+        ]
+        return "\n".join(lines)
+
     def query_top_score_stocks(limit: int = 20, signal_filter: str = "") -> str:
         """按技术评分从高到低查询个股量化分析结果，可选按信号过滤。"""
         try:
@@ -280,6 +313,15 @@ def create_tools(db):
                 "适合问「现在有哪些强烈买入信号的股票」。"
             ),
             args_schema=SignalQueryInput,
+        ),
+        StructuredTool.from_function(
+            func=get_stocks_by_concepts,
+            name="get_stocks_by_concepts",
+            description=(
+                "根据模糊概念关键词（如「AI算力」「新能源汽车」）查找对应板块下成交量最高的前3只股票，"
+                "返回「板块-股票代码-股票名称」列表。支持多个概念用逗号分隔。"
+            ),
+            args_schema=ConceptsInput,
         ),
         StructuredTool.from_function(
             func=query_top_score_stocks,

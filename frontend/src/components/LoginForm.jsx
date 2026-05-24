@@ -16,7 +16,7 @@ const LoginForm = () => {
       const response = await loginUser(values.username, values.password)
       localStorage.setItem('token', response.data.token)
       message.success('登录成功！')
-      navigate('/dashboard') // 登录成功后跳转到仪表盘
+      navigate('/home')
     } catch (error) {
       console.error('Login failed:', error)
       message.error(error.response?.data?.msg || '登录失败，请检查用户名或密码。')

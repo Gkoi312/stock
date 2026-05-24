@@ -8,7 +8,7 @@ from mysql.connector import pooling, Error
 from typing import Dict, List, Any
 
 logger = logging.getLogger(__name__)
-
+"""不允许增量代码，未来将逐步废弃此方法"""
 
 def convert_decimal_to_float(obj):
     """将Decimal对象转换为float"""
