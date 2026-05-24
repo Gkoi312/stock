@@ -39,15 +39,15 @@ MAX_TOOL_ROUNDS = 5
 MAX_TOOL_CALLS_PER_ROUND = 3   # 每轮最多并发调用工具数
 MAX_TOOL_CALLS_TOTAL = 10      # 单次对话最多调用工具总次数
 
-_TOOL_LABELS = {
-    "get_stock_analysis": "查询个股分析",
-    "get_sector_stocks": "查询板块个股",
-    "get_blog_insights": "获取博主观点",
-    "get_stock_indicators_history": "查询技术指标历史",
-    "search_financial_news": "联网搜索资讯",
-    "query_stocks_by_signal": "按信号查股票",
-    "query_top_score_stocks": "评分排行榜",
-}
+
+def _tool_label(name: str, tool_map: dict = None) -> str:
+    if tool_map and name in tool_map:
+        # 取 description 第一句作为标签（句号/换行前）
+        desc = tool_map[name].description or ""
+        label = desc.split("。")[0].split("\n")[0][:20]
+        if label:
+            return label
+    return name.replace("_", " ")
 
 
 def _get_llm(model: str):
@@ -145,7 +145,7 @@ def chat_stream(
                         tool_messages.append(ToolMessage(content="已跳过（超出本轮调用限制）", tool_call_id=tc["id"]))
                         continue
 
-                    label = _TOOL_LABELS.get(name, name)
+                    label = _tool_label(name, tool_map)
                     arg_hint = "、".join(str(v) for v in args.values()) if args else ""
                     yield {"type": "tool_call", "content": f"{label}{' · ' + arg_hint if arg_hint else ''}"}
 
