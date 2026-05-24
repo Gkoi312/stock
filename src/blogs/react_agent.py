@@ -277,40 +277,29 @@ def _build_graph(llm, tools: list):
         if not any(isinstance(m, SystemMessage) for m in messages):
             messages = [SystemMessage(content=SYSTEM_PROMPT)] + messages
 
-        # 压缩非最后一条的工具结果，减少 context 长度
-        last_tool_msg = next(
-            (m for m in reversed(messages) if isinstance(m, ToolMessage)), None
-        )
-        compressed = []
-        for msg in messages:
-            if (
-                isinstance(msg, ToolMessage)
-                and msg is not last_tool_msg
-                and not msg.content.startswith("[已压缩]")
-            ):
-                name = msg.name or ""
-                if name == "get_all_sector_names":
-                    summary = f"板块名称列表已获取，共 {msg.content.count('、') + 1} 个板块"
-                elif name == "get_sector_stocks_analysis":
-                    count = msg.content.count("\n")
-                    summary = f"板块个股分析已获取，共约 {count} 条记录"
-                elif name == "get_stock_technical_history":
-                    first_line = msg.content.split("\n")[0][:60]
-                    summary = f"技术面分析已完成：{first_line}"
-                elif name == "get_stock_db_analysis":
-                    first_line = msg.content.split("\n")[0][:60]
-                    summary = f"量化分析数据已获取：{first_line}"
-                elif name == "get_stock_status":
-                    summary = msg.content[:80]
+        # 第二轮起（已有工具调用历史），压缩初始博文原文，只保留观点摘要
+        if any(isinstance(m, ToolMessage) for m in messages):
+            trimmed = []
+            for msg in messages:
+                if (
+                    not isinstance(msg, SystemMessage)
+                    and not isinstance(msg, ToolMessage)
+                    and not getattr(msg, "tool_calls", None)
+                    and hasattr(msg, "content")
+                    and "发布的内容如下" in (msg.content or "")
+                ):
+                    content = msg.content
+                    opinion_marker = "【AI预提取观点摘要】"
+                    header = content[:content.index("发布的内容如下")].strip()
+                    if opinion_marker in content:
+                        opinion_part = content[content.index(opinion_marker):]
+                        new_content = f"{header}（原文已省略）\n\n{opinion_part}"
+                    else:
+                        new_content = f"{header}（原文已省略，无观点摘要）"
+                    trimmed.append(msg.__class__(content=new_content))
                 else:
-                    summary = msg.content[:100]
-                msg = ToolMessage(
-                    content=f"[已压缩] {summary}",
-                    tool_call_id=msg.tool_call_id,
-                    name=msg.name,
-                )
-            compressed.append(msg)
-        messages = compressed
+                    trimmed.append(msg)
+            messages = trimmed
 
         # 统计已调用过的工具（name + args 组合）
         called = set()
