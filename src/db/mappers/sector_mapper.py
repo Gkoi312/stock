@@ -19,6 +19,10 @@ class SectorMapper:
     def get_all(self, session: Session) -> List[Sector]:
         return session.query(Sector).order_by(Sector.sector_name).all()
 
+    def get_all_sector_names(self, session: Session) -> List[str]:
+        rows = session.query(Sector.sector_name).order_by(Sector.sector_name).all()
+        return [r.sector_name for r in rows]
+
     def insert(self, session: Session, sector: Sector) -> Sector:
         session.add(sector)
         session.flush()

@@ -73,10 +73,17 @@ def run_scheduled_analysis():
         logger.info("APScheduler: Executing scheduled analysis task...")
         if quant_scheduler:
             all_results = quant_scheduler.run_analysis_task()
-            if all_results and quant_scheduler.socketio:
-                logger.info("Pushing latest analysis results via Socket.IO...")
+            if all_results:
                 latest_results = db.get_latest_analysis_results()
-                quant_scheduler.socketio.emit('analysis_update', {'data': latest_results})
+                # 主动刷新缓存
+                from src.cache.redis_client import get_redis
+                import json as _json
+                r = get_redis()
+                if r and latest_results:
+                    r.setex(LATEST_ANALYSIS_CACHE_KEY, 5 * 60, _json.dumps(latest_results, ensure_ascii=False))
+                if quant_scheduler.socketio:
+                    logger.info("Pushing latest analysis results via Socket.IO...")
+                    quant_scheduler.socketio.emit('analysis_update', {'data': latest_results})
         else:
             logger.warning("APScheduler: Analysis scheduler not initialized, skipping task.")
 
@@ -374,14 +381,29 @@ def update_stock_sector(stock_code):
         return jsonify({"msg": "板块更新失败"}), 500
 
 
+LATEST_ANALYSIS_CACHE_KEY = "latest_analysis_results"
+
 @app.route('/api/analysis/latest', methods=['GET'])
 @token_required
 def get_latest_analysis():
     """Get the latest analysis data for all monitored stocks"""
     if not db:
         return jsonify({"msg": "Database connection is not available."}), 500
-    
+
+    from src.cache.redis_client import get_redis
+    import json as _json
+    r = get_redis()
+
+    if r:
+        cached = r.get(LATEST_ANALYSIS_CACHE_KEY)
+        if cached:
+            return jsonify(_json.loads(cached)), 200
+
     results = db.get_latest_analysis_results()
+
+    if r and results:
+        r.setex(LATEST_ANALYSIS_CACHE_KEY, 5 * 60, _json.dumps(results, ensure_ascii=False))
+
     return jsonify(results), 200
 
 #/analysis/ai/stock 调取run_stock_agent.py 获取到final_report 
@@ -801,8 +823,7 @@ def get_blog_posts():
 @token_required
 def get_daily_picks():
     from src.application.daily_pick.daily_pick_application import daily_pick_app
-    days = min(int(request.args.get('days', 1)), 30)
-    return jsonify(daily_pick_app.get_recent(days=days)), 200
+    return jsonify(daily_pick_app.get_latest()), 200
 
 
 @app.route('/api/market/indices', methods=['GET'])

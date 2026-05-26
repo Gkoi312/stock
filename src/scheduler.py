@@ -61,7 +61,7 @@ class QuantScheduler:
         logger.info(f"成功加载 {len(self.stock_pool)} 只股票到监控列表。")
 
     def get_historical_data(self, stock_code: str, days: int = 365, thread_id: int = 0) -> pd.DataFrame:
-        """获取历史数据（优先读 Redis 缓存，未命中再查 DB / 外部接口）"""
+        """获取 T-1 及以前的历史数据（可安全缓存，不含当天）"""
         from src.cache.redis_client import get_redis
         r = get_redis()
         cache_key = f"hist:{stock_code}:{days}"
@@ -79,12 +79,20 @@ class QuantScheduler:
                 except Exception:
                     r.delete(cache_key)
 
-        # 2. 查 DB
+        # 2. 查 DB（只取 T-1 及以前，排除今天，保证缓存稳定）
+        today_str = datetime.now().strftime('%Y-%m-%d')
         db_data = self.db.get_stock_indicators_history(stock_code, days)
+        if not db_data.empty:
+            db_data = db_data[db_data.index.strftime('%Y-%m-%d') < today_str]
+
         if not db_data.empty and len(db_data) >= 60:
             logger.info(f"线程{thread_id}: 从数据库加载{stock_code}历史数据: {len(db_data)}条")
+            # TTL 到次日 6 点，避免跨天缓存
+            import time as _time
+            now = _time.localtime()
+            seconds_to_6am = (24 - now.tm_hour + 6) * 3600 - now.tm_min * 60 - now.tm_sec
             if r:
-                r.setex(cache_key, 8 * 3600, db_data.to_json())
+                r.setex(cache_key, seconds_to_6am, db_data.to_json())
             return db_data
 
         # 3. baostock 兜底
@@ -95,8 +103,13 @@ class QuantScheduler:
                 saved_count = self.db.save_historical_data(stock_code, df)
                 logger.info(f"线程{thread_id}: 保存{stock_code}基础数据到数据库: {saved_count}条")
                 result = self.db.get_stock_indicators_history(stock_code, days)
+                if not result.empty:
+                    result = result[result.index.strftime('%Y-%m-%d') < today_str]
                 if r and not result.empty:
-                    r.setex(cache_key, 8 * 3600, result.to_json())
+                    import time as _time
+                    now = _time.localtime()
+                    seconds_to_6am = (24 - now.tm_hour + 6) * 3600 - now.tm_min * 60 - now.tm_sec
+                    r.setex(cache_key, seconds_to_6am, result.to_json())
                 return result
 
         # 4. 降级到东方财富
@@ -106,8 +119,13 @@ class QuantScheduler:
             saved_count = self.db.save_historical_data(stock_code, eastmoney_data)
             logger.info(f"线程{thread_id}: 保存{stock_code}基础数据到数据库: {saved_count}条")
             result = self.db.get_stock_indicators_history(stock_code, days)
+            if not result.empty:
+                result = result[result.index.strftime('%Y-%m-%d') < today_str]
             if r and not result.empty:
-                r.setex(cache_key, 8 * 3600, result.to_json())
+                import time as _time
+                now = _time.localtime()
+                seconds_to_6am = (24 - now.tm_hour + 6) * 3600 - now.tm_min * 60 - now.tm_sec
+                r.setex(cache_key, seconds_to_6am, result.to_json())
             return result
         return pd.DataFrame()
 
@@ -119,25 +137,26 @@ class QuantScheduler:
             if not realtime:
                 return stock_code, {'error': '无法获取实时数据'}
 
-            # 1. 将今天的实时 OHLCV 先写入 DB（upsert），作为当日 K 线行
-            from src.cache.redis_client import get_redis
+            # 1. 拉 T-1 历史数据（命中缓存无 DB 压力）
             today = datetime.now().date()
-            today_df = pd.DataFrame([{
+            history = self.get_historical_data(stock_code, 120, thread_id)
+            if history.empty:
+                return stock_code, {'error': '无法获取历史数据'}
+
+            # 2. 用今天实时 OHLCV 替换历史数据中的今日行（如有则覆盖，无则追加）
+            today_row = pd.DataFrame([{
                 'open': realtime['open'], 'high': realtime['high'],
                 'low': realtime['low'],  'close': realtime['price'],
                 'volume': realtime['volume'],
             }], index=[pd.Timestamp(today)])
-            self.db.save_historical_data(stock_code, today_df)
-            # 写入新数据后让缓存失效，下次 get_historical_data 重建
-            if r := get_redis():
-                r.delete(f"hist:{stock_code}:120")
+            history = history[history.index.date < today]  # 确保剔除今天
+            historical = pd.concat([history, today_row])
+            historical.sort_index(inplace=True)
 
-            # 2. 拉历史数据（含今天刚写入的行）
-            historical = self.get_historical_data(stock_code, 120, thread_id)
-            if historical.empty:
-                return stock_code, {'error': '无法获取历史数据'}
+            # 3. 同时把今天 OHLCV 持久化到 DB（供 K 线图使用）
+            self.db.save_historical_data(stock_code, today_row)
 
-            # 3. 基于完整序列计算技术指标
+            # 4. 基于完整序列计算技术指标
             indicators = self.tech_calculator.calculate_all(historical)
             if indicators.empty:
                 return stock_code, {'error': '无法计算技术指标'}

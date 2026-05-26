@@ -47,6 +47,12 @@ class ConceptsInput(BaseModel):
     concepts: str = Field(description="逗号分隔的模糊概念关键词，如 'AI算力,新能源' 或 '半导体'")
 
 
+class NewsImpactInput(BaseModel):
+    text: str = Field(description="要分析的新闻标题或正文，支持单条或多条（用换行分隔）")
+    sector_days: int = Field(default=7, description="查询板块近几天的情感因子，默认7天")
+    save: bool = Field(default=False, description="是否将分析结果写入数据库，默认不入库")
+
+
 def _fmt_analysis_row(row: dict) -> str:
     indicators = {}
     try:
@@ -220,9 +226,38 @@ def create_tools(db):
         try:
             from src.db.engine import get_db_session
             from src.db.mappers.sector_mapper import SectorMapper
+            from src.agents.agent_config import get_deepseek_v4_llm_no_thinking
             mapper = SectorMapper()
+
+            # 1. 拉全量板块名
             with get_db_session() as session:
-                rows = mapper.get_top_stocks_by_concepts(session, concept_list, top_n=3)
+                all_sectors = mapper.get_all_sector_names(session)
+
+            # 2. LLM 语义匹配
+            llm = get_deepseek_v4_llm_no_thinking()
+            prompt = f"""你是A股板块分类专家。根据用户输入的概念关键词，从下列板块名称中找出语义相关的板块。
+
+用户输入概念：{concepts}
+
+全量板块列表（共{len(all_sectors)}个）：
+{chr(10).join(all_sectors)}
+
+要求：
+- 只返回板块名称，每行一个，不要编号和解释
+- 语义相关即可，不要求完全匹配，如"芯片"匹配"半导体"、"集成电路"
+- 最多返回10个最相关的板块
+- 若无相关板块，返回空"""
+            resp = llm.invoke(prompt)
+            matched = [
+                line.strip() for line in resp.content.strip().splitlines()
+                if line.strip() and line.strip() in set(all_sectors)
+            ]
+            if not matched:
+                return f"未找到与「{concepts}」语义相关的板块"
+
+            # 3. 按匹配到的板块查个股
+            with get_db_session() as session:
+                rows = mapper.get_top_stocks_by_concepts(session, matched, top_n=3)
         except Exception as e:
             logger.error(f"get_stocks_by_concepts 失败: {e}")
             return f"查询失败: {e}"
@@ -266,6 +301,82 @@ def create_tools(db):
         except Exception as e:
             logger.error(f"query_top_score_stocks 失败: {e}")
             return f"查询失败: {e}"
+
+    def analyze_news_impact(text: str, sector_days: int = 7, save: bool = False) -> str:
+        """
+        对新闻文本做情感分析+事件抽取+板块关联，返回结果摘要。
+        save=False（默认）：纯分析不入库，适合对话工具调用；
+        save=True：同时写入 hot_news / news_sentiment_analysis 表，适合数据沉淀。
+        """
+        try:
+            from src.agents.sentiment.pipeline import analyze_text, analyze_and_save
+
+            lines_out = []
+            news_items = [t.strip() for t in text.strip().splitlines() if t.strip()]
+            label_cn_map = {"positive": "正面", "negative": "负面", "neutral": "中性"}
+
+            if not save:
+                # ── 不入库：直接调 analyze_text ──
+                for item_text in news_items:
+                    result = analyze_text(item_text)
+                    label_cn = label_cn_map.get(result["label"], result["label"])
+                    line = (
+                        f"【{label_cn}({result['value']:+.2f})】{item_text[:60]}\n"
+                        f"  事件类型：{result.get('event_type') or '未识别'}\n"
+                        f"  抽取实体：{result.get('entities') or '无'}\n"
+                    )
+                    lines_out.append(line)
+            else:
+                # ── 入库：写 hot_news + news_sentiment_analysis ──
+                from src.db.engine import get_db_session
+                from src.db.mappers.sentiment_mapper import SentimentMapper
+                from src.db.models.market import HotNews, NewsSentimentAnalysis, NewsSentimentSector
+
+                with get_db_session() as session:
+                    mapper = SentimentMapper()
+                    for item_text in news_items:
+                        news = HotNews(source="agent_query", title=item_text[:500])
+                        session.add(news)
+                        session.flush()
+                        analyze_and_save(news.id, news.title, None, session)
+
+                        result: NewsSentimentAnalysis = mapper.get_by_news_id(session, news.id)
+                        if not result:
+                            lines_out.append(f"【分析失败】{item_text[:60]}")
+                            continue
+
+                        label_cn = label_cn_map.get(result.sentiment_label, result.sentiment_label)
+                        line = (
+                            f"【{label_cn}({float(result.sentiment_value):+.2f})】{item_text[:60]}\n"
+                            f"  事件类型：{result.event_type or '未识别'}\n"
+                            f"  抽取实体：{result.event_entities or '无'}\n"
+                            f"  影响等级：{'★' * (result.impact_level or 1)}\n"
+                        )
+                        sector_rows = (
+                            session.query(NewsSentimentSector)
+                            .filter_by(sentiment_id=result.id)
+                            .all()
+                        )
+                        if sector_rows:
+                            sector_parts = []
+                            for s in sector_rows:
+                                factor = mapper.get_sector_sentiment_factor(
+                                    session, s.sector_num, days=sector_days
+                                )
+                                factor_str = f"{factor:+.3f}" if factor is not None else "暂无数据"
+                                sector_parts.append(f"{s.sector_name}（近{sector_days}日情感因子：{factor_str}）")
+                            line += f"  关联板块：{'、'.join(sector_parts)}\n"
+                        else:
+                            line += "  关联板块：未匹配\n"
+                        lines_out.append(line)
+
+            return "\n".join(lines_out) if lines_out else "未提取到有效新闻内容。"
+
+        except ImportError:
+            return "FinBERT 未安装，请先执行：pip install transformers torch"
+        except Exception as e:
+            logger.error(f"analyze_news_impact 失败: {e}")
+            return f"分析失败: {e}"
 
     return [
         StructuredTool.from_function(
@@ -331,6 +442,16 @@ def create_tools(db):
                 "适合问「技术评分最高的股票有哪些」「评分最高的买入信号股票」。"
             ),
             args_schema=TopScoreInput,
+        ),
+        StructuredTool.from_function(
+            func=analyze_news_impact,
+            name="analyze_news_impact",
+            description=(
+                "使用 FinBERT-tone-chinese 分析新闻对金融市场的情感影响，输出情感倾向（正面/负面/中性）、"
+                "量化情感值[-1,+1]、事件类型、关联板块及板块近期情感因子。"
+                "适合问「这条新闻对市场有什么影响」「山西煤矿事故会影响哪些板块」。"
+            ),
+            args_schema=NewsImpactInput,
         ),
         *_load_mcp_tools(),
     ]

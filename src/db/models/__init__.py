@@ -1,4 +1,5 @@
 from .base import Base
+from .market import MarketIndexSnapshot, HotNews, NewsSentimentAnalysis, NewsSentimentSector
 from .stock import TechnicalIndicator, MonitoredStock, StockDailyData
 from .analysis import AnalysisResult, SignalHistory
 from .sector import Sector, StockSectorMapping
@@ -15,6 +16,7 @@ from .system import SystemLog
 
 __all__ = [
     "Base",
+    "MarketIndexSnapshot", "HotNews", "NewsSentimentAnalysis", "NewsSentimentSector",
     "TechnicalIndicator", "MonitoredStock", "StockDailyData",
     "AnalysisResult", "SignalHistory",
     "Sector", "StockSectorMapping",

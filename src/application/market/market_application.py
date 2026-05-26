@@ -66,6 +66,61 @@ def _fetch_via_mcp() -> Optional[List[Dict]]:
         return None
 
 
+def _fetch_via_tencent() -> Optional[List[Dict]]:
+    """用腾讯实时行情 API 拉指数，失败返回 None"""
+    import requests
+    # sh000001=上证, sz399001=深证, sz399006=创业板, sh000688=科创50
+    codes = "sh000001,sz399001,sz399006,sh000688"
+    name_map = {
+        "sh000001": "上证指数",
+        "sz399001": "深证成指",
+        "sz399006": "创业板指",
+        "sh000688": "科创 50",
+    }
+    try:
+        resp = requests.get(
+            f"http://qt.gtimg.cn/q={codes}",
+            headers={"Referer": "https://finance.qq.com/"},
+            timeout=5,
+        )
+        resp.encoding = "gbk"
+        rows = []
+        for line in resp.text.strip().splitlines():
+            # v_sh000001="1~上证指数~000001~3356.06~3340.68~..."
+            if "~" not in line:
+                continue
+            parts = line.split('"')
+            if len(parts) < 2:
+                continue
+            # 提取代码
+            key_part = parts[0].split("_")[-1].rstrip("=")  # sh000001
+            fields = parts[1].split("~")
+            if len(fields) < 10:
+                continue
+            try:
+                current    = float(fields[3])
+                prev_close = float(fields[4])
+                change_val = round(current - prev_close, 2)
+                pct_change = round((current - prev_close) / prev_close * 100, 3) if prev_close else 0.0
+                volume     = int(float(fields[6])) * 100 if fields[6] else 0   # 手 → 股
+                amount     = float(fields[37]) * 10000 if len(fields) > 37 and fields[37] else 0.0
+                rows.append({
+                    "index_code": key_part,
+                    "index_name": name_map.get(key_part, fields[2]),
+                    "current":    current,
+                    "change_val": change_val,
+                    "pct_change": pct_change,
+                    "volume":     volume,
+                    "amount":     amount,
+                })
+            except (ValueError, TypeError, IndexError):
+                continue
+        return rows or None
+    except Exception as e:
+        logger.warning(f"腾讯实时指数获取失败，降级到 baostock: {e}")
+        return None
+
+
 def _fetch_via_baostock() -> Optional[List[Dict]]:
     """用 baostock 拉今日指数日线数据，失败返回 None"""
     import baostock as bs
@@ -122,8 +177,8 @@ def _fetch_via_baostock() -> Optional[List[Dict]]:
 
 
 def fetch_and_save_indices() -> int:
-    """优先 MCP → baostock，写库并返回条数"""
-    rows = _fetch_via_mcp() or _fetch_via_baostock()
+    """优先 MCP → 腾讯实时 → baostock，写库并返回条数"""
+    rows = _fetch_via_mcp() or _fetch_via_tencent() or _fetch_via_baostock()
     if not rows:
         return 0
     return _repo.save_snapshot(rows)

@@ -142,9 +142,30 @@ def news_collector_node(state: AgentState):
         "international_news": cls_news,   # 用财联社替代 google news 作为 intl_raw
     }
 
+def _score_news_lines(raw_text: str) -> list[dict]:
+    """
+    将原始新闻文本按行拆分，用 FinBERT 对每条打情感分，返回带分数的列表。
+    格式：[{"title": "...", "label": "negative", "value": -0.92}, ...]
+    """
+    try:
+        from src.agents.sentiment.pipeline import _run_sentiment
+        lines = [l.strip() for l in raw_text.splitlines() if len(l.strip()) > 10][:20]
+        scored = []
+        for line in lines:
+            try:
+                s = _run_sentiment(line)
+                scored.append({"title": line, "label": s["label"], "value": s["value"]})
+            except Exception:
+                scored.append({"title": line, "label": "neutral", "value": 0.0})
+        return sorted(scored, key=lambda x: abs(x["value"]), reverse=True)
+    except Exception as e:
+        logger.warning(f"FinBERT 打分失败，跳过: {e}")
+        return []
+
+
 def news_collector_node_stock(state: Agent_Stock_State):
     """
-    针对个股的 AI 分析 - 获取相关新闻与行业背景
+    针对个股的 AI 分析 - 获取相关新闻并用 FinBERT 量化情感打分
     """
     stock_code = state.get("stock_code")
     target_sector = state.get("target_code", "相关行业")
@@ -152,63 +173,63 @@ def news_collector_node_stock(state: Agent_Stock_State):
 
     logger.info(f"🔍 正在搜集股票 {stock_code} 及其行业 ({target_sector}) 的最新资讯...")
 
-    # 1. 调用实时新闻工具获取真实新闻数据
+    # Step 1: 拉取实时新闻
     realtime_news_text = ""
     try:
-        logger.info(f"📡 正在调用 get_realtime_stock_news 获取 {stock_code} 实时新闻...")
         realtime_news_text = get_realtime_stock_news(stock_code, curr_date, hours_back=24)
         logger.info(f"✅ 实时新闻获取成功，长度: {len(realtime_news_text)}")
-        logger.info(f"{realtime_news_text}")
     except Exception as e:
-        logger.warning(f"⚠️ 实时新闻获取失败，将由 LLM 自行推断: {e}")
+        logger.warning(f"⚠️ 实时新闻获取失败: {e}")
+
+    # Step 2: FinBERT 对每条新闻量化打分，按影响力排序
+    scored_news = []
+    if realtime_news_text:
+        scored_news = _score_news_lines(realtime_news_text)
+        logger.info(f"📊 FinBERT 打分完成，共 {len(scored_news)} 条")
+
+    # Step 3: 构建带分数的新闻上下文给 LLM 总结
+    if scored_news:
+        news_ctx = "\n".join(
+            f"[{n['label']}({n['value']:+.2f})] {n['title']}"
+            for n in scored_news[:10]
+        )
+    else:
+        news_ctx = realtime_news_text or "（实时新闻获取失败，请基于已有知识分析）"
 
     prompt_combined = f"""
-    你是一名资深的金融新闻调查员。请针对股票代码为 '{stock_code}' 的公司及其所属行业 '{target_sector}' 执行以下分析任务：
+    你是一名资深的金融新闻调查员。请针对股票代码为 '{stock_code}'、行业 '{target_sector}' 执行以下分析：
 
-    {'【实时新闻原始数据】（请优先基于以下真实新闻进行分析）：' + realtime_news_text if realtime_news_text else '（实时新闻获取失败，请基于已有知识进行分析）'}
+    【实时新闻（已标注 FinBERT 情感分值，正数利好/负数利空）】：
+    {news_ctx}
 
-    任务要求：
-
-     从金融角度总结当前对该股和行业影响最显著的 3 条核心新闻并给出对股价的变化影响程度（-1，1），1为上涨最大影响，-1是下跌最大影响。
+    任务：从金融角度提炼对该股影响最显著的 3 条核心新闻，结合情感分值说明对股价的影响方向和力度。
 
     输出要求：
     - 语言简洁专业，总字数控制在 400 字以内。
-    - 必须严格返回一个合法的 JSON 对象。
-    - 不要包含 Markdown 标记（如 ```json）。
+    - 必须严格返回一个合法的 JSON 对象，不含 Markdown 标记。
 
-    JSON 格式示例：
+    JSON 格式：
     {{
         "news": "此处填入总结后的新闻文本材料"
     }}
     """
 
     try:
-        # 调用 LLM
         llm = state.get("llm") or default_llm
-        logger.info(f"正在调用 LLM 获取个股新闻...LLM: {llm}")
         response = llm.invoke(prompt_combined)
-        
-        # 处理返回结果（支持列表或字符串内容）
+
         if isinstance(response.content, list):
-            content = "".join([block['text'] for block in response.content if block.get('type') == 'text'])
+            content = "".join([b['text'] for b in response.content if b.get('type') == 'text'])
         else:
             content = response.content
-            
-        # 清洗 Markdown
-        content = content.strip()
-        if content.startswith("```json"):
-            content = content[7:]
-        if content.startswith("```"):
-            content = content[3:]
-        if content.endswith("```"):
-            content = content[:-3]
-            
+
+        content = content.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
         data = json.loads(content)
         news_content = data.get("news", "未搜集到相关有效新闻。")
-        
+
         logger.info(f"✅ 成功获取个股新闻摘要 (长度: {len(news_content)})")
         return {"news": news_content}
-        
+
     except Exception as e:
         logger.error(f"❌ 个股新闻搜集或解析失败: {e}")
         return {"news": "新闻搜集服务暂时不可用。"}

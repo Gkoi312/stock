@@ -374,7 +374,7 @@ const HomePage = () => {
       .catch(() => setNews([]))
       .finally(() => setNewsLoading(false));
 
-    getDailyPicks(3)
+    getDailyPicks()
       .then(res => setPicks(res.data || []))
       .catch(() => setPicks([]))
       .finally(() => setPicksLoading(false));
