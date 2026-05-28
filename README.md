@@ -21,6 +21,8 @@ quanlai/
 ├── src/                 # 后端核心
 │   ├── agents/          # AI Agent 系统
 │   ├── blogs/           # 博主分析系统
+│   ├── quent/           # 量化计算核心
+│   │   └── calculator.py  # TechnicalAnalyzer + QuantSignalEngine
 │   ├── application/     # 应用层 (DDD)
 │   ├── domain/          # 领域层 (DDD)
 │   ├── infrastructure/  # 基础设施层 (DDD)
@@ -119,9 +121,28 @@ Flask + Flask-SocketIO，JWT 鉴权，所有业务接口均挂载于 `/api/`。
 `QuantScheduler` 定时运行技术指标计算，支持手动触发单股分析。
 
 - 使用 baostock / akshare / 东方财富 获取历史与实时行情
-- `TechnicalAnalyzer` 计算 MA / MACD / RSI / KDJ / 布林带等指标
-- 并发线程池处理多只股票，结果写入 MySQL
-- 分析完成后回调主服务 `/api/internal/notify-analysis-complete`
+- **历史数据两级缓存**：T-1 历史数据缓存至 Redis（TTL 至次日 6 点），当日实时 OHLCV 每次从行情接口拉取后直接拼入，不污染缓存
+- 并发线程池（默认 5 线程）处理多只股票，结果写入 MySQL
+- 仪表盘汇总数据（`/api/analysis/latest`）写入 Redis，5 分钟内前端请求无 DB 查询
+- 分析完成后主动刷新 Redis 缓存并推送 Socket.IO 实时更新
+
+### 量化计算核心 (`src/quent/calculator.py`)
+
+所有量化计算逻辑集中在此模块，与调度、数据库解耦。
+
+**`TechnicalAnalyzer`** — 技术指标计算
+- MA5 / MA10 / MA20 / MA60
+- MACD（EMA12 - EMA26）及信号线
+- RSI（14 日）
+- 布林带（20 日均线 ± 2σ）及 BB Position
+- ATR（14 日真实波幅）
+- 成交量 MA5
+
+**`QuantSignalEngine`** — 信号与评分
+- `generate_signals()` — 多头排列 / 空头排列 / RSI 超买超卖 / MACD 金叉死叉 / 布林上下轨
+- `calculate_tech_score()` — 综合技术评分（0~100）
+- `generate_trade_signal()` — STRONG_BUY / BUY / HOLD / SELL / STRONG_SELL
+- `assess_risk()` — 基于 ATR/Price 波动率评估风险等级（高/中/低）
 
 ---
 
@@ -269,22 +290,19 @@ pip install -r requirments.txt
 
 # 复制并配置 config/ 下各配置文件
 cp config/mysql_config.example.py config/mysql_config.py
-# 配置 MySQL、邮件、Redis、注册码等
 
-# 初始化数据库
-mysql -u root -p < init.sql
 ```
 
-### 启动服务
+### 启动后端核心服务
 
 ```bash
-# 进程 1: 主服务 (port 5000)
+# 进程 1: 主服务
 python app.py
 
-# 进程 2: 量化调度服务 (port 5001)
+# 进程 2: 量化调度服务-非生产环境无需启动
 python quant_server.py
 
-# 进程 3: 博主分析服务
+# 进程 3: 博主分析服务-非生产环境无需启动 
 python blog_server.py
 ```
 
@@ -297,10 +315,36 @@ npm run dev
 # 访问 http://localhost:5173
 ```
 
+### 启动 MCP 服务
+
+AI Agent 通过 MCP 调用 akshare 行情工具，默认连接 `http://localhost:8083/mcp`。
+
+```bash
+# 安装（仅首次）
+uv tool install specify-cn-cli --from git+https://github.com/linfee/spec-kit-cn.git@v0.5.0
+
+# 后台启动
+nohup python -m akshare_mcp > akshare_mcp.log 2>&1 &
+```
+
+> MCP 服务未启动时 Agent 会静默降级，不影响其他功能正常运行。
+
+### FinBERT 情感分析（可选）
+
+新闻情感分析使用 `yiyanghkust/finbert-tone-chinese`，首次运行自动从 HuggingFace 下载，无需单独启动进程（懒加载于 `src/agents/sentiment/pipeline.py`）。
+
+```bash
+# 确保依赖已安装
+pip install transformers torch
+
+# 国内网络配置镜像
+export HF_ENDPOINT=https://hf-mirror.com
+```
+
 ### 单次测试运行
 
 ```bash
-# 手动触发一次全量分析（不启动定时调度）
+# 手动触发一次全量量化分析（不启动定时调度）
 python quant_server.py test
 ```
 
