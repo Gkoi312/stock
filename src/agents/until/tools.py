@@ -53,6 +53,11 @@ class NewsImpactInput(BaseModel):
     save: bool = Field(default=False, description="是否将分析结果写入数据库，默认不入库")
 
 
+class StockPriceInput(BaseModel):
+    stock_code: str = Field(description="股票代码，6位数字，如 '000001' 或 '600519'")
+    days: int = Field(default=10, description="查询最近多少个交易日的价格数据，默认10日")
+
+
 def _fmt_analysis_row(row: dict) -> str:
     indicators = {}
     try:
@@ -378,6 +383,49 @@ def create_tools(db):
             logger.error(f"analyze_news_impact 失败: {e}")
             return f"分析失败: {e}"
 
+    def get_stock_price_history(stock_code: str, days: int = 10) -> str:
+        """查询指定股票最近 N 个交易日的价格数据（开/高/低/收/成交量）。"""
+        try:
+            from src.db.engine import get_db_session
+            from src.db.models.stock import TechnicalIndicator
+
+            with get_db_session() as session:
+                rows = (
+                    session.query(
+                        TechnicalIndicator.calc_date,
+                        TechnicalIndicator.open,
+                        TechnicalIndicator.high,
+                        TechnicalIndicator.low,
+                        TechnicalIndicator.close,
+                        TechnicalIndicator.volume,
+                    )
+                    .filter(TechnicalIndicator.stock_code == stock_code)
+                    .order_by(TechnicalIndicator.calc_date.desc())
+                    .limit(days)
+                    .all()
+                )
+
+            if not rows:
+                return f"未找到 {stock_code} 的价格数据。"
+
+            rows = list(reversed(rows))
+            lines = [f"{'日期':<12}{'开盘':>8}{'最高':>8}{'最低':>8}{'收盘':>8}{'成交量':>14}"]
+            lines.append("-" * 60)
+            for r in rows:
+                lines.append(
+                    f"{str(r.calc_date):<12}"
+                    f"{float(r.open or 0):>8.2f}"
+                    f"{float(r.high or 0):>8.2f}"
+                    f"{float(r.low or 0):>8.2f}"
+                    f"{float(r.close or 0):>8.2f}"
+                    f"{int(r.volume or 0):>14,}"
+                )
+            return "\n".join(lines)
+
+        except Exception as e:
+            logger.error(f"get_stock_price_history 失败: {e}")
+            return f"查询失败: {e}"
+
     return [
         StructuredTool.from_function(
             func=get_stock_analysis,
@@ -442,6 +490,15 @@ def create_tools(db):
                 "适合问「技术评分最高的股票有哪些」「评分最高的买入信号股票」。"
             ),
             args_schema=TopScoreInput,
+        ),
+        StructuredTool.from_function(
+            func=get_stock_price_history,
+            name="get_stock_price_history",
+            description=(
+                "查询某只股票最近 N 个交易日的价格数据（开盘/最高/最低/收盘/成交量）。"
+                "适合问「最近10天的股价走势」「上周收盘价是多少」。输入6位股票代码和天数。"
+            ),
+            args_schema=StockPriceInput,
         ),
         StructuredTool.from_function(
             func=analyze_news_impact,

@@ -402,7 +402,12 @@ def get_latest_analysis():
     results = db.get_latest_analysis_results()
 
     if r and results:
-        r.setex(LATEST_ANALYSIS_CACHE_KEY, 5 * 60, _json.dumps(results, ensure_ascii=False))
+        import datetime as _dt
+        def _default(o):
+            if isinstance(o, (_dt.datetime, _dt.date)):
+                return o.isoformat()
+            raise TypeError(f"Object of type {type(o).__name__} is not JSON serializable")
+        r.setex(LATEST_ANALYSIS_CACHE_KEY, 5 * 60, _json.dumps(results, ensure_ascii=False, default=_default))
 
     return jsonify(results), 200
 
