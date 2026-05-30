@@ -3,13 +3,7 @@ from typing import Literal
 
 
 class PlanStep(BaseModel):
-    type: Literal[
-        "analyze_stock",
-        "get_sector_stocks",
-        "search_news",
-        "get_blog_insights",
-        "get_financials",
-    ]
+    type: str   # 动态工具名，运行时从 create_tools(db) 加载
     params: dict
     reason: str
 

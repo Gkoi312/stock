@@ -11,11 +11,7 @@ from src.infrastructure.news.mysql_repository import MySQLNewsRepository
 logger = logging.getLogger(__name__)
 
 
-def _fetch_cls_all(limit: int) -> List[NewsItem]:
-    """直接拉财联社全量电报，不做关键词过滤"""
-    df = ak.stock_info_global_cls()
-    if df is None or df.empty:
-        return []
+def _parse_cls_df(df, limit: int) -> List[NewsItem]:
     items = []
     for _, row in df.head(limit).iterrows():
         date_str = str(row.get("发布日期", "")).strip()
@@ -34,6 +30,36 @@ def _fetch_cls_all(limit: int) -> List[NewsItem]:
                     continue
         items.append(NewsItem(source="财联社", title=title, content=content, pub_time=pub_time))
     return items
+
+
+def _fetch_cls_all(limit: int) -> List[NewsItem]:
+    """优先 MCP stock_info_global_cls → 降级直接调用 akshare"""
+    import pandas as pd, json as _json
+
+    # 尝试 MCP
+    try:
+        from src.infrastructure.mcp.client import get_mcp_tools
+        tools = {t.name: t for t in get_mcp_tools()}
+        tool = tools.get("stock_info_global_cls")
+        if tool:
+            result = tool.invoke({})
+            if isinstance(result, str):
+                df = pd.DataFrame(_json.loads(result))
+            elif isinstance(result, list):
+                df = pd.DataFrame(result)
+            else:
+                df = result
+            if df is not None and not df.empty:
+                logger.info("财联社新闻通过 MCP 获取成功")
+                return _parse_cls_df(df, limit)
+    except Exception as e:
+        logger.warning(f"MCP 获取财联社新闻失败，降级直接调用: {e}")
+
+    # 降级：直接调用 akshare
+    df = ak.stock_info_global_cls()
+    if df is None or df.empty:
+        return []
+    return _parse_cls_df(df, limit)
 
 
 class NewsApplication:

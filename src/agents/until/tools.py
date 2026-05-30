@@ -53,9 +53,29 @@ class NewsImpactInput(BaseModel):
     save: bool = Field(default=False, description="是否将分析结果写入数据库，默认不入库")
 
 
+class SqlQueryInput(BaseModel):
+    sql: str = Field(description=(
+        "只允许 SELECT 语句，可查询以下表：\n"
+        "- technical_indicators: 股票每日价格与技术指标（stock_code, calc_date, open, high, low, close, volume, ma5/10/20/60, rsi, macd, boll等）\n"
+        "- analysis_results: 量化分析结论（stock_code, stock_name, signal, tech_score, risk_level, timestamp）\n"
+        "- sectors: 板块基本信息（sector_num, sector_name, sector_code）\n"
+        "- stock_sector_mapping: 股票板块映射（stock_code, stock_name, sector_num, sector_name）\n"
+        "- monitored_stocks: 自选股（stock_code, stock_name）\n"
+        "- hot_news: 新闻原文（id, title, source, created_at）\n"
+        "- news_sentiment_analysis: 新闻情感分析（news_id, sentiment_label, sentiment_score, sentiment_value, event_type, impact_level）\n"
+        "- blog_posts: 博主帖子（blogger_name, post_date, opinion_summary, ai_content）\n"
+        "- blog_bullish_stocks: 博主看多股票（stock_code, stock_name, blogger_name, mentioned_at）\n"
+        "- ai_daily_picks: AI每日选股（stock_code, stock_name, reason, pick_date）\n"
+    ))
+
+
 class StockPriceInput(BaseModel):
     stock_code: str = Field(description="股票代码，6位数字，如 '000001' 或 '600519'")
     days: int = Field(default=10, description="查询最近多少个交易日的价格数据，默认10日")
+
+
+class DailyPickInput(BaseModel):
+    days: int = Field(default=3, description="查询最近多少天的 AI 荐股记录，默认3天")
 
 
 def _fmt_analysis_row(row: dict) -> str:
@@ -383,6 +403,73 @@ def create_tools(db):
             logger.error(f"analyze_news_impact 失败: {e}")
             return f"分析失败: {e}"
 
+    _ALLOWED_TABLES = {
+        "technical_indicators", "analysis_results",
+        "sectors", "stock_sector_mapping", "monitored_stocks",
+        "hot_news", "news_sentiment_analysis",
+        "blog_posts", "blog_bullish_stocks", "ai_daily_picks",
+    }
+
+    def execute_sql(sql: str) -> str:
+        """执行只读 SELECT 查询，仅限白名单表，返回格式化结果。"""
+        sql_stripped = sql.strip().rstrip(";").strip()
+
+        # 只允许 SELECT
+        if not sql_stripped.upper().startswith("SELECT"):
+            return "只允许 SELECT 查询，禁止写操作。"
+
+        # 检查是否包含非白名单表（简单正则匹配 FROM/JOIN 后的表名）
+        import re
+        referenced = set(re.findall(r'(?:FROM|JOIN)\s+([a-zA-Z_]+)', sql_stripped, re.IGNORECASE))
+        blocked = referenced - _ALLOWED_TABLES
+        if blocked:
+            return f"查询包含不允许访问的表：{', '.join(blocked)}。仅允许查询：{', '.join(sorted(_ALLOWED_TABLES))}"
+
+        try:
+            from src.db.engine import get_db_session
+            from sqlalchemy import text
+            with get_db_session() as session:
+                result = session.execute(text(sql_stripped))
+                rows = result.fetchmany(100)
+                if not rows:
+                    return "查询结果为空。"
+                cols = list(result.keys())
+                lines = [" | ".join(cols)]
+                lines.append("-" * max(len(lines[0]), 20))
+                for row in rows:
+                    lines.append(" | ".join("NULL" if v is None else str(v) for v in row))
+                if len(rows) == 100:
+                    lines.append("（结果已截断，最多显示100行）")
+                return "\n".join(lines)
+        except Exception as e:
+            logger.error(f"execute_sql 失败: {e}")
+            return f"SQL 执行失败: {e}"
+
+    def get_ai_daily_picks(days: int = 3) -> str:
+        """查询最近 N 天 AI 每日荐股记录，含推荐理由和数据来源。"""
+        try:
+            from src.db.engine import get_db_session
+            from src.db.mappers.daily_pick_mapper import DailyPickMapper
+
+            mapper = DailyPickMapper()
+            with get_db_session() as session:
+                picks = mapper.get_recent(session, days=days)
+
+            if not picks:
+                return f"最近 {days} 天暂无 AI 荐股记录。"
+
+            lines = [f"最近 {days} 天 AI 荐股（共 {len(picks)} 条）：\n"]
+            for p in picks:
+                lines.append(
+                    f"[{p.pick_date}] {p.stock_name}（{p.stock_code}）\n"
+                    f"  推荐理由：{p.reason}\n"
+                    f"  数据来源：{p.sources or '—'}"
+                )
+            return "\n\n".join(lines)
+        except Exception as e:
+            logger.error("get_ai_daily_picks 失败: %s", e)
+            return f"查询失败: {e}"
+
     def get_stock_price_history(stock_code: str, days: int = 10) -> str:
         """查询指定股票最近 N 个交易日的价格数据（开/高/低/收/成交量）。"""
         try:
@@ -430,27 +517,40 @@ def create_tools(db):
         StructuredTool.from_function(
             func=get_stock_analysis,
             name="get_stock_analysis",
-            description="查询某只股票最新量化分析结论（技术评分、买卖信号、仓位建议、技术指标）。输入6位股票代码。",
+            description=(
+                "查询某只股票的最新量化分析结论，包含技术评分、买卖信号、仓位建议、风险等级及核心技术指标。"
+                "适合问「000001 现在能买吗」「贵州茅台的技术面怎么样」「这只股票评分多少」。"
+                "只需要单只股票的综合结论时优先用此工具，无需调 execute_sql。"
+            ),
             args_schema=StockCodeInput,
         ),
         StructuredTool.from_function(
             func=get_sector_stocks,
             name="get_sector_stocks",
-            description="查询某个板块下所有个股的最新量化分析表现，判断板块整体强弱。输入板块名称，如「人工智能」「新能源」。",
+            description=(
+                "查询某个板块下所有个股的最新量化分析表现，判断板块整体强弱与内部分化。"
+                "适合问「人工智能板块哪些股票评分高」「新能源板块整体怎么样」。"
+                "需要看板块内个股排名时用此工具，无需调 execute_sql。"
+            ),
             args_schema=SectorNameInput,
         ),
         StructuredTool.from_function(
             func=get_blog_insights,
             name="get_blog_insights",
-            description="获取博主的 AI 分析摘要。可指定博主名（如「老K」）和关键词（如股票代码「600519」或板块「新能源」），均可留空表示不限。",
+            description=(
+                "获取财经博主的 AI 分析摘要与观点，可按博主名筛选。"
+                "适合问「最近博主都在说什么」「老K对新能源怎么看」「有没有博主提到比亚迪」。"
+                "查看博主观点时优先用此工具，无需调 execute_sql。"
+            ),
             args_schema=BlogInsightsInput,
         ),
         StructuredTool.from_function(
             func=get_stock_indicators_history,
             name="get_stock_indicators_history",
             description=(
-                "查询某只股票最近 N 天的技术指标历史数据，包含 MA5/MA10/MA20/MA60、RSI、MACD、布林带上下轨、ATR，"
-                "适合分析价格趋势、超买超卖状态、支撑压力位。输入6位股票代码和天数。"
+                "查询某只股票最近 N 天的技术指标历史序列，包含 MA5/10/20/60、RSI、MACD、布林带、ATR。"
+                "适合问「000001 最近60天的 RSI 走势」「MACD 有没有金叉」「布林带是否收窄」。"
+                "需要历史指标趋势分析时用此工具；若只需要最新一条数据，用 get_stock_analysis 即可。"
             ),
             args_schema=StockIndicatorsInput,
         ),
@@ -458,8 +558,9 @@ def create_tools(db):
             func=search_financial_news,
             name="search_financial_news",
             description=(
-                "联网搜索最新金融资讯、行业政策、个股新闻、市场动态等实时信息。"
-                "适合查询近期发生的事件、政策变动、公司公告等本地数据库没有的内容。"
+                "联网实时搜索金融资讯，获取数据库中没有的最新信息。"
+                "适合问「今天有什么重大财经新闻」「某公司最新公告」「行业最新政策」。"
+                "查询实时/今日/最新信息时优先用此工具；若查历史新闻数据用 execute_sql 查 hot_news 表。"
             ),
             args_schema=SearchQueryInput,
         ),
@@ -467,9 +568,10 @@ def create_tools(db):
             func=query_stocks_by_signal,
             name="query_stocks_by_signal",
             description=(
-                "按买卖信号查询所有个股的量化分析结果，按评分从高到低排列。"
-                "signal 可选：STRONG_BUY（强烈买入）/ BUY（买入）/ HOLD（持有）/ SELL（卖出）/ STRONG_SELL（强烈卖出）。"
-                "适合问「现在有哪些强烈买入信号的股票」。"
+                "按买卖信号筛选个股，每只股票取最新一条，按技术评分降序返回。"
+                "signal 可选：STRONG_BUY / BUY / HOLD / SELL / STRONG_SELL。"
+                "适合问「现在有哪些强烈买入信号的股票」「有哪些股票发出卖出信号」。"
+                "按信号批量筛选时用此工具，比 execute_sql 更快。"
             ),
             args_schema=SignalQueryInput,
         ),
@@ -477,26 +579,19 @@ def create_tools(db):
             func=get_stocks_by_concepts,
             name="get_stocks_by_concepts",
             description=(
-                "根据模糊概念关键词（如「AI算力」「新能源汽车」）查找对应板块下成交量最高的前3只股票，"
-                "返回「板块-股票代码-股票名称」列表。支持多个概念用逗号分隔。"
+                "根据模糊概念关键词语义匹配板块，返回每个板块成交量最高的前3只股票。"
+                "适合问「芯片概念有哪些股票」「AI算力相关的标的」「新能源汽车板块龙头」。"
+                "输入自然语言概念词时用此工具；若已知精确板块名称用 get_sector_stocks。"
             ),
             args_schema=ConceptsInput,
-        ),
-        StructuredTool.from_function(
-            func=query_top_score_stocks,
-            name="query_top_score_stocks",
-            description=(
-                "按技术评分从高到低查询个股量化分析结果，可选按信号过滤。"
-                "适合问「技术评分最高的股票有哪些」「评分最高的买入信号股票」。"
-            ),
-            args_schema=TopScoreInput,
         ),
         StructuredTool.from_function(
             func=get_stock_price_history,
             name="get_stock_price_history",
             description=(
-                "查询某只股票最近 N 个交易日的价格数据（开盘/最高/最低/收盘/成交量）。"
-                "适合问「最近10天的股价走势」「上周收盘价是多少」。输入6位股票代码和天数。"
+                "查询某只股票最近 N 个交易日的 K 线价格数据（开/高/低/收/成交量）。"
+                "适合问「000001 最近10天股价」「上周收盘价是多少」「近期价格波动范围」。"
+                "只需要价格数据时用此工具；若同时需要技术指标用 get_stock_indicators_history。"
             ),
             args_schema=StockPriceInput,
         ),
@@ -504,11 +599,33 @@ def create_tools(db):
             func=analyze_news_impact,
             name="analyze_news_impact",
             description=(
-                "使用 FinBERT-tone-chinese 分析新闻对金融市场的情感影响，输出情感倾向（正面/负面/中性）、"
-                "量化情感值[-1,+1]、事件类型、关联板块及板块近期情感因子。"
-                "适合问「这条新闻对市场有什么影响」「山西煤矿事故会影响哪些板块」。"
+                "对输入的新闻文本做 FinBERT 情感打分（正面/负面/中性，量化值-1~+1）并抽取关联板块。"
+                "适合问「这条新闻对市场有什么影响」「煤矿事故会影响哪些板块」「帮我分析这段文字的情感」。"
+                "分析用户粘贴进来的新闻文本时用此工具；查询数据库已有新闻情感数据用 execute_sql。"
             ),
             args_schema=NewsImpactInput,
+        ),
+        StructuredTool.from_function(
+            func=get_ai_daily_picks,
+            name="get_ai_daily_picks",
+            description=(
+                "查询最近 N 天的 AI 每日荐股记录，包含推荐股票代码、名称、推荐理由和数据来源。"
+                "适合问「AI 今天推荐了哪些股票」「最近几天荐股有哪些」「有没有新的 AI 选股」。"
+                "需要了解系统自动选股结果时优先用此工具，无需调 execute_sql。"
+            ),
+            args_schema=DailyPickInput,
+        ),
+        StructuredTool.from_function(
+            func=execute_sql,
+            name="execute_sql",
+            description=(
+                "执行自定义 SQL SELECT 查询，灵活获取数据库中的任意数据。"
+                "适合问「统计各信号的股票数量」「查询某日期之后的新闻情感均值」「联查板块和分析结果」等复杂需求。"
+                "当上述专用工具都无法满足时才使用此工具，避免对简单查询使用 SQL。"
+                "仅限 SELECT，可查表：technical_indicators / analysis_results / sectors / stock_sector_mapping / "
+                "monitored_stocks / hot_news / news_sentiment_analysis / blog_posts / blog_bullish_stocks / ai_daily_picks。"
+            ),
+            args_schema=SqlQueryInput,
         ),
         *_load_mcp_tools(),
     ]

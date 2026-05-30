@@ -1,9 +1,22 @@
 import logging
 import re
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
 
 from src.infrastructure.search.base import ISearchClient, SearchResponse, SearchResult
 
 logger = logging.getLogger(__name__)
+
+_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="akshare")
+
+
+def _call_with_timeout(fn, timeout: int = 15, **kwargs):
+    """在独立线程中执行 akshare 调用，超时后抛出 TimeoutError。"""
+    future = _executor.submit(fn, **kwargs)
+    try:
+        return future.result(timeout=timeout)
+    except FuturesTimeout:
+        future.cancel()
+        raise TimeoutError(f"{fn.__name__} 超时（{timeout}s），财联社接口无响应")
 
 _STOCK_CODE_RE = re.compile(r"^\d{6}$")
 
@@ -30,7 +43,7 @@ class AKShareCLSClient(ISearchClient):
             return SearchResponse(query=stock_code, raw_text="不合法的请求参数，请使用6位股票代码。")
 
         import akshare as ak
-        df = ak.stock_news_em(symbol=stock_code)
+        df = _call_with_timeout(ak.stock_news_em, timeout=15, symbol=stock_code)
         if df is None or df.empty:
             return SearchResponse(query=stock_code, raw_text=f"未找到股票 {stock_code} 的相关新闻。")
 
@@ -50,7 +63,7 @@ class AKShareCLSClient(ISearchClient):
 
     def _search_cls_telegraph(self, keyword: str, limit: int) -> SearchResponse:
         import akshare as ak
-        df = ak.stock_info_global_cls()
+        df = _call_with_timeout(ak.stock_info_global_cls, timeout=15)
         if df is None or df.empty:
             return SearchResponse(query=keyword, raw_text="财联社电报暂无数据。")
 

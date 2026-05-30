@@ -187,22 +187,24 @@ def news_collector_node_stock(state: Agent_Stock_State):
         scored_news = _score_news_lines(realtime_news_text)
         logger.info(f"📊 FinBERT 打分完成，共 {len(scored_news)} 条")
 
-    # Step 3: 构建带分数的新闻上下文给 LLM 总结
-    if scored_news:
+    # Step 3: 取情感绝对值最高的 3 条，构建新闻上下文给 LLM 总结
+    top3 = scored_news[:3] if scored_news else []
+    if top3:
         news_ctx = "\n".join(
             f"[{n['label']}({n['value']:+.2f})] {n['title']}"
-            for n in scored_news[:10]
+            for n in top3
         )
+        logger.info(f"📌 情感绝对值 Top3: {[round(n['value'], 2) for n in top3]}")
     else:
         news_ctx = realtime_news_text or "（实时新闻获取失败，请基于已有知识分析）"
 
     prompt_combined = f"""
     你是一名资深的金融新闻调查员。请针对股票代码为 '{stock_code}'、行业 '{target_sector}' 执行以下分析：
 
-    【实时新闻（已标注 FinBERT 情感分值，正数利好/负数利空）】：
+    【实时新闻（已按 FinBERT 情感绝对值筛选出影响力最强的 3 条，正数利好/负数利空）】：
     {news_ctx}
 
-    任务：从金融角度提炼对该股影响最显著的 3 条核心新闻，结合情感分值说明对股价的影响方向和力度。
+    任务：结合情感分值，分别说明这 3 条新闻对该股价格的影响方向和力度。
 
     输出要求：
     - 语言简洁专业，总字数控制在 400 字以内。
