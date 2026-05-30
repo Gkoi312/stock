@@ -173,13 +173,38 @@ def news_collector_node_stock(state: Agent_Stock_State):
 
     logger.info(f"🔍 正在搜集股票 {stock_code} 及其行业 ({target_sector}) 的最新资讯...")
 
-    # Step 1: 拉取实时新闻
+    # Step 1: 拉取实时新闻（优先 MCP get_news_data → 降级 realtime_news）
     realtime_news_text = ""
     try:
-        realtime_news_text = get_realtime_stock_news(stock_code, curr_date, hours_back=24)
-        logger.info(f"✅ 实时新闻获取成功，长度: {len(realtime_news_text)}")
+        from src.infrastructure.mcp.client import get_mcp_tools
+        mcp_tools = {t.name: t for t in get_mcp_tools()}
+        tool = mcp_tools.get("get_news_data")
+        if tool:
+            import json as _json, pandas as _pd
+            result = tool.invoke({"symbol": stock_code, "recent_n": 20})
+            if isinstance(result, str):
+                rows = _json.loads(result)
+            elif isinstance(result, list):
+                rows = result
+            else:
+                rows = result
+            if rows:
+                lines = []
+                for r in (rows if isinstance(rows, list) else []):
+                    title = r.get("title") or r.get("新闻标题") or str(r)
+                    time_ = r.get("publish_time") or r.get("发布时间") or ""
+                    lines.append(f"[{str(time_)[:16]}] {title}")
+                realtime_news_text = "\n".join(lines)
+                logger.info(f"✅ MCP get_news_data 获取成功，共 {len(lines)} 条")
     except Exception as e:
-        logger.warning(f"⚠️ 实时新闻获取失败: {e}")
+        logger.warning(f"⚠️ MCP 新闻获取失败，降级: {e}")
+
+    if not realtime_news_text:
+        try:
+            realtime_news_text = get_realtime_stock_news(stock_code, curr_date, hours_back=24)
+            logger.info(f"✅ 实时新闻获取成功，长度: {len(realtime_news_text)}")
+        except Exception as e:
+            logger.warning(f"⚠️ 实时新闻获取失败: {e}")
 
     # Step 2: FinBERT 对每条新闻量化打分，按影响力排序
     scored_news = []

@@ -55,7 +55,7 @@ def get_mcp_tools(url: str = "http://localhost:8083/mcp") -> list:
             client = MultiServerMCPClient({
                 "akshare": {
                     "url": url,
-                    "transport": "http",
+                    "transport": "streamable_http",
                 }
             })
             return await client.get_tools()
