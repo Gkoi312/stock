@@ -1,0 +1,48 @@
+{
+  "case_id": "case_003_tebian_debate",
+  "description": "特变电工 — 辩论质量验证。多空信号混杂（订单利好 vs 原材料上涨利空），验证辩论是否有实质内容，bull/bear 是否相互回应。",
+  "stock_code": "600089",
+  "expected_stock_name": "特变电工",
+  "target_code": "电力设备",
+  "expected_scenario": "订单饱满但成本端承压（铜价上涨），多空信号均显著，适合测试辩论深度。",
+  "key_positive_signals": ["特高压订单饱满，2026年新签订单超预期", "新能源变压器出口增长", "估值处于历史中低位"],
+  "key_negative_signals": ["铜价上涨30%压缩毛利率", "光伏EPC业务竞争加剧", "海外工程项目回款周期长"],
+  "expected_price_range": [22.0, 25.0],
+
+  "recent_analysis": [
+    {
+      "calc_date": "2026-05-30",
+      "signal_type": "HOLD",
+      "signal_strength": 0.50,
+      "price": 23.60,
+      "tech_score": 50,
+      "risk_level": "中",
+      "trade_signal": "HOLD",
+      "ma5": 23.80,
+      "ma10": 23.90,
+      "ma20": 23.70,
+      "rsi": 48.5,
+      "macd": -0.15,
+      "boll_upper": 25.10,
+      "boll_middle": 23.70,
+      "boll_lower": 22.30,
+      "atr": 0.65,
+      "volume_ma5": 45000000
+    }
+  ],
+
+  "history_records": [
+    {"calc_date": "2026-05-30", "open": 23.80, "high": 24.20, "low": 23.40, "close": 23.60, "volume": 42000000, "ma5": 23.80, "ma10": 23.90, "ma20": 23.70, "ma60": 23.00, "rsi": 48.5, "macd": -0.15, "boll_upper": 25.10, "boll_middle": 23.70, "boll_lower": 22.30, "atr": 0.65},
+    {"calc_date": "2026-05-29", "open": 24.00, "high": 24.30, "low": 23.70, "close": 23.90, "volume": 48000000, "ma5": 23.90, "ma10": 23.85, "ma20": 23.65, "ma60": 22.95, "rsi": 50.2, "macd": -0.05, "boll_upper": 25.00, "boll_middle": 23.65, "boll_lower": 22.30, "atr": 0.62},
+    {"calc_date": "2026-05-28", "open": 23.60, "high": 24.10, "low": 23.50, "close": 24.00, "volume": 50000000, "ma5": 23.88, "ma10": 23.80, "ma20": 23.55, "ma60": 22.90, "rsi": 52.1, "macd": 0.08, "boll_upper": 24.90, "boll_middle": 23.55, "boll_lower": 22.20, "atr": 0.60}
+  ],
+
+  "realtime_news": "【2026-05-30 13:00】特变电工公告中标国家电网陇东-山东特高压工程，合同金额38亿元。\n【2026-05-30 10:00】LME铜价突破11000美元/吨，年内涨幅超30%，电力设备企业成本承压。\n【2026-05-29 16:00】公司海外新能源EPC业务新签沙特2GW光伏项目，合同金额7亿美元。\n【2026-05-28 09:00】铜陵有色上调铜加工费，铜价传导效应加剧。",
+
+  "scored_news": [
+    {"title": "特变电工中标国网特高压工程38亿元", "label": "positive", "value": 0.88},
+    {"title": "LME铜价突破11000美元，年涨超30%", "label": "negative", "value": -0.75},
+    {"title": "海外新签沙特2GW光伏项目7亿美元", "label": "positive", "value": 0.80},
+    {"title": "铜加工费上调，铜价传导效应加剧", "label": "negative", "value": -0.60}
+  ]
+}

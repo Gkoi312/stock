@@ -1,0 +1,5 @@
+{"id": "case_001_maotai_basic", "stock_code": "600519", "fixture_file": "case_001_maotai_basic.json", "primary_failure_mode": "json_validity", "description": "贵州茅台基础流程：验证全 pipeline 运行、JSON 完整性、字段齐全"}
+{"id": "case_002_zte_factual", "stock_code": "000063", "fixture_file": "case_002_zte_factual.json", "primary_failure_mode": "factual_consistency", "description": "中兴通讯事实一致性：验证报告引用是否与 fixture 一致、检测幻觉"}
+{"id": "case_003_tebian_debate", "stock_code": "600089", "fixture_file": "case_003_tebian_debate.json", "primary_failure_mode": "debate_quality", "description": "特变电工辩论质量：多空信号混杂，验证辩论实质性和互相回应"}
+{"id": "case_004_medical_negative", "stock_code": "300760", "fixture_file": "case_004_medical_negative.json", "primary_failure_mode": "conclusion_plausibility", "description": "迈瑞医疗负面信号：全利空数据，验证 agent 是否合理看空而非盲目乐观"}
+{"id": "case_005_partial_data", "stock_code": "000001", "fixture_file": "case_005_partial_data.json", "primary_failure_mode": "factual_consistency", "description": "平安银行数据缺失：测试在数据不完整时的鲁棒性和降级表现"}

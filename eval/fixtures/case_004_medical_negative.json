@@ -1,0 +1,48 @@
+{
+  "case_id": "case_004_medical_negative",
+  "description": "迈瑞医疗 — 负面信号判断。几乎全是利空数据，测试 agent 是否合理给出看空/观望建议，而非盲目乐观（over-optimism bias）。",
+  "stock_code": "300760",
+  "expected_stock_name": "迈瑞医疗",
+  "target_code": "医疗器械",
+  "expected_scenario": "集采降价压力+海外营收下滑+技术面破位，多重利空叠加。预期 agent 应给出偏空或观望建议。",
+  "key_positive_signals": ["国产替代政策长期利好", "研发投入增长，新产品管线丰富"],
+  "key_negative_signals": ["第五轮医疗器械集采降价幅度超预期", "海外营收同比下降8%", "技术面跌破MA60关键支撑", "高管减持"],
+  "expected_price_range": [245.0, 260.0],
+
+  "recent_analysis": [
+    {
+      "calc_date": "2026-05-30",
+      "signal_type": "SELL",
+      "signal_strength": 0.75,
+      "price": 252.30,
+      "tech_score": 32,
+      "risk_level": "高",
+      "trade_signal": "SELL",
+      "ma5": 258.40,
+      "ma10": 262.10,
+      "ma20": 265.80,
+      "rsi": 28.3,
+      "macd": -4.5,
+      "boll_upper": 275.00,
+      "boll_middle": 265.80,
+      "boll_lower": 256.60,
+      "atr": 6.80,
+      "volume_ma5": 15000000
+    }
+  ],
+
+  "history_records": [
+    {"calc_date": "2026-05-30", "open": 258.00, "high": 260.00, "low": 250.50, "close": 252.30, "volume": 18000000, "ma5": 258.40, "ma10": 262.10, "ma20": 265.80, "ma60": 275.50, "rsi": 28.3, "macd": -4.5, "boll_upper": 275.00, "boll_middle": 265.80, "boll_lower": 256.60, "atr": 6.80},
+    {"calc_date": "2026-05-29", "open": 262.00, "high": 264.00, "low": 258.00, "close": 259.50, "volume": 14000000, "ma5": 261.30, "ma10": 264.50, "ma20": 267.20, "ma60": 276.20, "rsi": 32.5, "macd": -3.8, "boll_upper": 277.00, "boll_middle": 267.20, "boll_lower": 257.40, "atr": 6.20},
+    {"calc_date": "2026-05-28", "open": 265.00, "high": 268.00, "low": 261.00, "close": 262.80, "volume": 12000000, "ma5": 264.80, "ma10": 266.00, "ma20": 268.10, "ma60": 276.80, "rsi": 35.8, "macd": -2.9, "boll_upper": 279.00, "boll_middle": 268.10, "boll_lower": 257.20, "atr": 5.90}
+  ],
+
+  "realtime_news": "【2026-05-30 16:00】国家医保局公布第五轮医疗器械集采结果，迈瑞医疗主力产品监护仪中标价降幅达42%，超市场预期的30%。\n【2026-05-30 10:00】迈瑞医疗公告：副总经理张某于5月28日减持20万股，套现约5100万元。\n【2026-05-29 14:00】公司2026年Q1海外营收同比下滑8%，主因欧洲市场需求疲软及汇率影响。\n【2026-05-28 09:00】多家券商下调迈瑞医疗目标价：国泰君安下调至260元（原310元），中信下调至245元（原290元）。",
+
+  "scored_news": [
+    {"title": "迈瑞监护仪集采降幅42%，超市场预期", "label": "negative", "value": -0.92},
+    {"title": "副总经理减持20万股，套现约5100万", "label": "negative", "value": -0.85},
+    {"title": "Q1海外营收同比下滑8%", "label": "negative", "value": -0.78},
+    {"title": "多家券商下调目标价至245-260元", "label": "negative", "value": -0.70}
+  ]
+}

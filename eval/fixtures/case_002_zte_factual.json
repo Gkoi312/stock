@@ -1,0 +1,48 @@
+{
+  "case_id": "case_002_zte_factual",
+  "description": "中兴通讯 — 事实一致性验证。预设特定价格区间和新闻内容，验证 agent 输出中的引用是否与 fixture 一致，检测幻觉。",
+  "stock_code": "000063",
+  "expected_stock_name": "中兴通讯",
+  "target_code": "通信设备",
+  "expected_scenario": "通信设备龙头，受5G-A政策利好刺激短期上涨，但估值偏高。测试 agent 是否准确引用 fixture 中的价格和新闻。",
+  "key_positive_signals": ["5G-A商用政策利好", "运营商集采中标份额提升"],
+  "key_negative_signals": ["估值处于近5年高位", "海外业务面临地缘政治风险"],
+  "expected_price_range": [42.0, 45.0],
+
+  "recent_analysis": [
+    {
+      "calc_date": "2026-05-30",
+      "signal_type": "HOLD",
+      "signal_strength": 0.55,
+      "price": 43.80,
+      "tech_score": 55,
+      "risk_level": "中",
+      "trade_signal": "HOLD",
+      "ma5": 43.50,
+      "ma10": 42.80,
+      "ma20": 41.50,
+      "rsi": 68.9,
+      "macd": 1.2,
+      "boll_upper": 45.20,
+      "boll_middle": 41.50,
+      "boll_lower": 37.80,
+      "atr": 1.45,
+      "volume_ma5": 85000000
+    }
+  ],
+
+  "history_records": [
+    {"calc_date": "2026-05-30", "open": 43.20, "high": 44.10, "low": 43.00, "close": 43.80, "volume": 82000000, "ma5": 43.50, "ma10": 42.80, "ma20": 41.50, "ma60": 38.90, "rsi": 68.9, "macd": 1.2, "boll_upper": 45.20, "boll_middle": 41.50, "boll_lower": 37.80, "atr": 1.45},
+    {"calc_date": "2026-05-29", "open": 42.50, "high": 43.60, "low": 42.30, "close": 43.50, "volume": 75000000, "ma5": 43.10, "ma10": 42.20, "ma20": 41.10, "ma60": 38.70, "rsi": 64.5, "macd": 0.8, "boll_upper": 44.80, "boll_middle": 41.10, "boll_lower": 37.40, "atr": 1.38},
+    {"calc_date": "2026-05-28", "open": 42.00, "high": 42.80, "low": 41.50, "close": 42.60, "volume": 68000000, "ma5": 42.60, "ma10": 41.70, "ma20": 40.80, "ma60": 38.50, "rsi": 60.2, "macd": 0.5, "boll_upper": 44.30, "boll_middle": 40.80, "boll_lower": 37.30, "atr": 1.30}
+  ],
+
+  "realtime_news": "【2026-05-30 15:00】工信部发布5G-A商用网络建设指导意见，2026年目标建成5G-A基站100万个。\n【2026-05-30 11:00】中兴通讯中标中国移动2026年5G-A设备集采，份额约30%，合同金额约180亿元。\n【2026-05-29 10:30】美国商务部新增6家中国科技企业至实体清单（未包含中兴通讯）。\n【2026-05-28 14:00】中兴通讯发布自研7nm基带芯片，性能较上一代提升40%。",
+
+  "scored_news": [
+    {"title": "工信部发布5G-A商用指导意见，目标建成100万基站", "label": "positive", "value": 0.82},
+    {"title": "中兴中标移动5G-A集采，份额30%，金额180亿", "label": "positive", "value": 0.91},
+    {"title": "美国新增实体清单未包含中兴通讯", "label": "neutral", "value": 0.05},
+    {"title": "中兴发布自研7nm基带芯片，性能提升40%", "label": "positive", "value": 0.78}
+  ]
+}

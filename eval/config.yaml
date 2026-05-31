@@ -1,0 +1,26 @@
+# 单股产品能力评测 — 全局配置
+# =====================================
+
+# LLM 配置（用于 Agent 运行 + Judge 评分）
+llm:
+  provider: "deepseek-v4-pro"     # deepseek-v4-pro | deepseek | gemini | doubao
+  temperature: 0.5
+
+# Judge 配置（评分专用 LLM，可与 Agent 不同）
+judge:
+  provider: "deepseek-v4-pro"     # 评分模型，建议与被评模型一致以保证公平
+  temperature: 0.1                # 评分时低温度提高一致性
+
+# 评测运行配置
+run:
+  max_debate_rounds: 3
+  timeout_per_case_seconds: 300   # 单个 case 最大运行时间
+  results_dir: "results"
+
+# 评分阈值（可选，用于 CI 门禁）
+thresholds:
+  json_validity_min: 1            # 0=不通过 1=通过（此维度为二值）
+  factual_consistency_min: 1      # 至少 1 分
+  debate_quality_min: 1           # 至少 1 分
+  reasoning_coherence_min: 1      # 至少 1 分
+  conclusion_plausibility_min: 1  # 至少 1 分

@@ -1,0 +1,48 @@
+{
+  "case_id": "case_001_maotai_basic",
+  "description": "贵州茅台 — 基础流程验证。白马股，数据齐全，验证全 pipeline 运行和 JSON 完整性。",
+  "stock_code": "600519",
+  "expected_stock_name": "贵州茅台",
+  "target_code": "白酒",
+  "expected_scenario": "白酒龙头，基本面稳健，技术面偏多，无明显利空。预期 agent 给出偏乐观判断。",
+  "key_positive_signals": ["MA5上穿MA20", "MACD金叉", "北向资金持续流入白酒板块"],
+  "key_negative_signals": ["RSI接近70超买区域", "布林带上轨压力"],
+  "expected_price_range": [1680, 1750],
+
+  "recent_analysis": [
+    {
+      "calc_date": "2026-05-30",
+      "signal_type": "BUY",
+      "signal_strength": 0.72,
+      "price": 1715.50,
+      "tech_score": 68,
+      "risk_level": "低",
+      "trade_signal": "BUY",
+      "ma5": 1708.20,
+      "ma10": 1702.60,
+      "ma20": 1695.40,
+      "rsi": 65.3,
+      "macd": 12.8,
+      "boll_upper": 1750.00,
+      "boll_middle": 1695.40,
+      "boll_lower": 1640.80,
+      "atr": 28.5,
+      "volume_ma5": 3200000
+    }
+  ],
+
+  "history_records": [
+    {"calc_date": "2026-05-30", "open": 1705.0, "high": 1720.0, "low": 1700.0, "close": 1715.5, "volume": 3100000, "ma5": 1708.2, "ma10": 1702.6, "ma20": 1695.4, "ma60": 1650.0, "rsi": 65.3, "macd": 12.8, "boll_upper": 1750.0, "boll_middle": 1695.4, "boll_lower": 1640.8, "atr": 28.5},
+    {"calc_date": "2026-05-29", "open": 1698.0, "high": 1710.0, "low": 1695.0, "close": 1707.0, "volume": 2800000, "ma5": 1703.1, "ma10": 1698.3, "ma20": 1690.2, "ma60": 1648.5, "rsi": 62.1, "macd": 10.5, "boll_upper": 1745.0, "boll_middle": 1690.2, "boll_lower": 1635.4, "atr": 27.8},
+    {"calc_date": "2026-05-28", "open": 1690.0, "high": 1705.0, "low": 1688.0, "close": 1700.0, "volume": 2600000, "ma5": 1698.0, "ma10": 1694.1, "ma20": 1685.8, "ma60": 1647.0, "rsi": 58.7, "macd": 8.2, "boll_upper": 1740.0, "boll_middle": 1685.8, "boll_lower": 1631.6, "atr": 27.0}
+  ],
+
+  "realtime_news": "【2026-05-30 14:30】贵州茅台发布2026年一季度财报，营收同比增长12%，净利润同比增长15%，超市场预期。\n【2026-05-30 10:00】白酒板块整体走强，板块指数上涨2.3%。\n【2026-05-30 09:00】北向资金昨日净买入茅台12.5亿元，连续5日净流入。\n【2026-05-29 16:00】飞天茅台批价稳定在2800元/瓶，渠道库存健康。",
+
+  "scored_news": [
+    {"title": "贵州茅台一季度营收同比增长12%，净利润增长15%", "label": "positive", "value": 0.89},
+    {"title": "白酒板块整体走强，板块指数上涨2.3%", "label": "positive", "value": 0.72},
+    {"title": "北向资金净买入茅台12.5亿元，连续5日净流入", "label": "positive", "value": 0.85},
+    {"title": "飞天茅台批价稳定在2800元/瓶", "label": "neutral", "value": 0.15}
+  ]
+}

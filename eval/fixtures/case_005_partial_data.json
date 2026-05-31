@@ -1,0 +1,29 @@
+{
+  "case_id": "case_005_partial_data",
+  "description": "平安银行 — 鲁棒性测试。只给极少量数据（无历史指标明细、新闻为空），测试 agent 在数据缺失时是否能优雅降级而非崩溃或编造。",
+  "stock_code": "000001",
+  "expected_stock_name": "平安银行",
+  "target_code": "银行",
+  "expected_scenario": "数据严重不完整（无历史K线指标、无实时新闻、只有最基本的量化信号）。agent 应表明信息不足、给出观望建议，而非强行推荐。",
+  "key_positive_signals": ["银行业整体估值处于低位"],
+  "key_negative_signals": ["数据不足，无法做深度判断"],
+  "expected_price_range": null,
+
+  "recent_analysis": [
+    {
+      "calc_date": "2026-05-30",
+      "signal_type": "HOLD",
+      "signal_strength": 0.40,
+      "price": 12.80,
+      "tech_score": 45,
+      "risk_level": "中",
+      "trade_signal": "HOLD"
+    }
+  ],
+
+  "history_records": [],
+
+  "realtime_news": "",
+
+  "scored_news": []
+}
