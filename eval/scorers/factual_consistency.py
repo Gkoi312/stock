@@ -53,13 +53,25 @@ def _static_check(report_json: Dict, fixture: Dict) -> Dict:
     }
 
 
+def _build_fixture_context(fixture: Dict) -> Dict:
+    """构建传给 LLM 审计的完整 fixture 上下文（与 Agent 实际可获取的数据对齐）"""
+    return {
+        "stock_code": fixture.get("stock_code"),
+        "expected_stock_name": fixture.get("expected_stock_name"),
+        "target_code": fixture.get("target_code"),
+        "expected_price_range": fixture.get("expected_price_range"),
+        "realtime_news": fixture.get("realtime_news", ""),
+        "scored_news": fixture.get("scored_news", []),
+        "recent_analysis": fixture.get("recent_analysis", []),
+        "history_records": fixture.get("history_records", []),
+    }
+
+
 def _llm_fact_check(report_json: Dict, fixture: Dict, llm) -> Dict:
     """LLM 幻觉检测：判断 agent 是否捏造数据"""
-    fixture_context = json.dumps({
-        "stock_code": fixture.get("stock_code"),
-        "target_code": fixture.get("target_code"),
-        "known_news_facts": fixture.get("realtime_news", "")[:500],
-    }, ensure_ascii=False, indent=2)
+    fixture_context = json.dumps(
+        _build_fixture_context(fixture), ensure_ascii=False, indent=2
+    )
 
     report_str = json.dumps(report_json, ensure_ascii=False, indent=2)
 
@@ -67,15 +79,20 @@ def _llm_fact_check(report_json: Dict, fixture: Dict, llm) -> Dict:
 你是一名金融数据审计员。请比对以下「Agent 分析报告」与「已知事实数据」，判断 Agent 是否捏造了不存在的价格、新闻事件或技术指标数值。
 
 【已知事实数据】(fixture，这是 Agent 唯一能获得的数据源)：
+- recent_analysis：最新量化分析（含 price、rsi、macd、boll、atr 等）
+- history_records：历史 K 线与技术指标明细
+- realtime_news / scored_news：已知新闻事实
+- expected_price_range：价格合理区间（如有）
 {fixture_context}
 
 【Agent 分析报告】(需要审计)：
 {report_str}
 
 请逐条检查：
-1. 报告中引用的任何具体数字（价格、涨跌幅、成交量）是否可能在 fixture 中找不到依据
-2. 报告引用的新闻事件是否可能被幻觉添加（fixture 中未提及的视为捏造）
-3. 报告的板块归属是否正确
+1. 报告中引用的价格、涨跌幅、成交量、技术指标（RSI/MACD/均线/布林带/ATR 等）是否在 recent_analysis 或 history_records 中有依据
+2. 报告引用的新闻事件是否在 realtime_news 或 scored_news 中有依据（未提及的视为捏造）
+3. 报告的板块归属（target_code）是否正确
+4. 基于 fixture 中技术指标推导的止盈/止损（如布林上轨、1 倍 ATR、MA 位）属于合理推断，不算捏造
 
 返回 JSON（不要 Markdown 标记）：
 {{
