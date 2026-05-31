@@ -149,19 +149,35 @@ def _static_check(report_json: Dict, fixture: Dict) -> Dict:
             except (ValueError, TypeError):
                 pass
 
-        # ── 5. TP/SL 合理性：TP > Price > SL ──
+        # ── 5. TP/SL 合理性：根据推荐方向判断 ──
         try:
             price_val = float(item.get("price", 0))
             tp_val = float(item.get("tp", 0))
             sl_val = float(item.get("sl", 0))
-            if tp_val and price_val and tp_val <= price_val:
-                issues.append(
-                    f"stock_details[{i}].tp={tp_val} <= price={price_val}，止盈位不应低于当前价格"
-                )
-            if sl_val and price_val and sl_val >= price_val:
-                issues.append(
-                    f"stock_details[{i}].sl={sl_val} >= price={price_val}，止损位不应高于当前价格"
-                )
+            rec = item.get("recommendation", "").lower().strip()
+            is_sell = rec in ("卖出", "sell")
+
+            if tp_val and price_val and sl_val:
+                if is_sell:
+                    # 卖出：TP(止盈) < 当前价 < SL(止损)
+                    if tp_val >= price_val:
+                        issues.append(
+                            f"stock_details[{i}] 卖出建议，止盈位 tp={tp_val} 应＜当前价格 price={price_val}"
+                        )
+                    if sl_val <= price_val:
+                        issues.append(
+                            f"stock_details[{i}] 卖出建议，止损位 sl={sl_val} 应＞当前价格 price={price_val}"
+                        )
+                else:
+                    # 买入/观望：TP(止盈) > 当前价 > SL(止损)
+                    if tp_val and tp_val <= price_val:
+                        issues.append(
+                            f"stock_details[{i}].tp={tp_val} <= price={price_val}，止盈位不应低于当前价格"
+                        )
+                    if sl_val and sl_val >= price_val:
+                        issues.append(
+                            f"stock_details[{i}].sl={sl_val} >= price={price_val}，止损位不应高于当前价格"
+                        )
         except (ValueError, TypeError):
             pass
 
