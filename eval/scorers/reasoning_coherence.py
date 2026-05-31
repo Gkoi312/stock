@@ -27,6 +27,13 @@ def score_reasoning_coherence(
             "details": {"error": "report_json 为 None"},
         }
 
+    if not llm:
+        return {
+            "passed": False,
+            "value": 0,
+            "details": {"error": "Judge LLM 未初始化，无法评分"},
+        }
+
     # 构建完整推理链
     context_str = json.dumps({
         "news_summary": analysis_context.get("news_summary", "")[:500],
@@ -107,7 +114,7 @@ def score_reasoning_coherence(
         }
     except Exception as e:
         return {
-            "passed": True,
-            "value": 1,
+            "passed": False,
+            "value": 0,
             "details": {"error": f"推理连贯性评分 LLM 调用失败: {e}"},
         }

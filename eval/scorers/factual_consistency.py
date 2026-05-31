@@ -121,7 +121,7 @@ def _llm_fact_check(report_json: Dict, fixture: Dict, llm) -> Dict:
         }
     except Exception as e:
         return {
-            "llm_score": 1,
+            "llm_score": 0,
             "llm_issues": [f"LLM 审计失败: {e}"],
             "llm_evidence": [],
         }

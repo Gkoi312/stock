@@ -1,0 +1,1 @@
+{"case_id": "case_001_maotai_basic", "stock_code": "600519", "timestamp": "2026-05-31T20:33:14.527749", "dry_run": true, "result_json": null, "analysis_context": {}, "trace": [], "scores": {"debate_quality": {"passed": true, "value": 2, "details": {"dry_run": true}}}, "total_score": 2, "passed": true, "errors": [], "dimensions_run": ["debate_quality"], "max_score": 2}

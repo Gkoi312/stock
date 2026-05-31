@@ -12,7 +12,6 @@ __pycache__/
 
 # 日志文件
 *.log
-*.md
 test*.py
 *.pdf
 *.sql

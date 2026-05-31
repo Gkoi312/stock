@@ -7,9 +7,21 @@ LLM-Judge Rubric 评分器：辩论质量
 3. 裁判合理性 — judge 的裁决是否基于辩论内容做出了合理判断
 
 评分：0/1/2 三级，必须附带引用证据
+
+说明：Agent battle 节点不限制 bull/bear 输出长度，debate_history 存全文。
+      本评分器默认也使用全文；可通过 max_field_chars 设置安全上限。
 """
 import json
 from typing import Dict, List, Optional
+
+
+def _clip_text(text: str, max_chars: int) -> str:
+    """max_chars=0 表示不截断"""
+    if not text:
+        return ""
+    if max_chars <= 0 or len(text) <= max_chars:
+        return text
+    return text[:max_chars] + f"\n…（已截断，原文共 {len(text)} 字符）"
 
 
 def score_debate_quality(
@@ -18,24 +30,15 @@ def score_debate_quality(
     report_json: Optional[Dict],
     fixture: Dict,
     llm,
+    max_field_chars: int = 0,
+    judge_report_max_chars: int = 0,
 ) -> Dict:
     """
     debate_history: 每轮记录 [{"round":1, "bull":"...", "bear":"...", "key_dispute":"...", "summary":"..."}, ...]
     judge_report:   judge 节点的原始输出
     report_json:    final_report 解析后的 dict
     fixture:        预制数据
-
-    返回:
-        {
-            "passed": bool,
-            "value": int,           # 0~2
-            "details": {
-                "substance_score": int,
-                "rebuttal_score": int,
-                "judge_score": int,
-                "evidence": [...]
-            }
-        }
+    max_field_chars: bull/bear/summary 单字段最大字符数，0=全文
     """
     if not debate_history:
         return {
@@ -44,16 +47,28 @@ def score_debate_quality(
             "details": {"error": "无辩论历史记录，无法评分"},
         }
 
-    # 构建辩论摘要供 judge 评估
+    if not llm:
+        return {
+            "passed": False,
+            "value": 0,
+            "details": {"error": "Judge LLM 未初始化，无法评分"},
+        }
+
     debate_summary_parts = []
     for record in debate_history:
+        bull = _clip_text(record.get("bull", ""), max_field_chars)
+        bear = _clip_text(record.get("bear", ""), max_field_chars)
+        summary = _clip_text(record.get("summary", ""), max_field_chars)
+        dispute = _clip_text(record.get("key_dispute", ""), max_field_chars)
         debate_summary_parts.append(
             f"--- 第{record['round']}轮 ---\n"
-            f"多头: {record.get('bull', '')[:300]}\n"
-            f"空头: {record.get('bear', '')[:300]}\n"
-            f"裁判摘要: {record.get('summary', '')}\n"
+            f"分歧焦点: {dispute}\n"
+            f"多头:\n{bull}\n"
+            f"空头:\n{bear}\n"
+            f"裁判摘要: {summary}\n"
         )
     debate_summary = "\n".join(debate_summary_parts)
+    judge_text = _clip_text(judge_report or "", judge_report_max_chars) or "（无）"
 
     prompt = f"""
 你是一名投资辩论教练。请评估以下多空辩论的质量。
@@ -64,7 +79,7 @@ def score_debate_quality(
 {debate_summary}
 
 【裁判最终报告】：
-{judge_report[:500] if judge_report else '（无）'}
+{judge_text}
 
 请从以下三个维度打分（每个维度 0/1/2），并引用辩论原文中的具体句子作为证据：
 
@@ -110,7 +125,6 @@ def score_debate_quality(
         reb_score = int(result.get("rebuttal_score", 1))
         judge_score = int(result.get("judge_score", 1))
 
-        # 综合分取三维度最低值（最短板原则）
         combined = min(sub_score, reb_score, judge_score)
 
         return {
@@ -124,11 +138,15 @@ def score_debate_quality(
                 "rebuttal_reason": result.get("rebuttal_reason", ""),
                 "judge_reason": result.get("judge_reason", ""),
                 "evidence": result.get("evidence", []),
+                "truncation": {
+                    "max_field_chars": max_field_chars,
+                    "judge_report_max_chars": judge_report_max_chars,
+                },
             },
         }
     except Exception as e:
         return {
-            "passed": True,
-            "value": 1,
+            "passed": False,
+            "value": 0,
             "details": {"error": f"辩论质量评分 LLM 调用失败: {e}", "debate_rounds": len(debate_history)},
         }

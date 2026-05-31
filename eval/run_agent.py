@@ -42,7 +42,12 @@ def run_agent(
     from src.agents.run_stock_agent import run_agent_logic
 
     trace: List[Dict] = []
-    analysis_context: Dict = {"news_summary": "", "technical_view": "", "judge_report": "", "debate_history": []}
+    analysis_context: Dict = {
+        "news_summary": "",
+        "technical_view": "",
+        "judge_report": "",
+        "debate_history": [],
+    }
 
     def trace_callback(event_type: str, payload: Dict):
         """拦截 emit_callback 以构建 trace"""
@@ -53,19 +58,13 @@ def run_agent(
         })
 
     try:
-        # run_agent_logic 是 async 函数
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            result_json, analysis_context = loop.run_until_complete(
-                run_agent_logic(
-                    stock_code,
-                    emit_callback=trace_callback,
-                    model=provider,  # 由 eval/config.yaml 的 llm.provider 控制
-                )
+        result_json, analysis_context = asyncio.run(
+            run_agent_logic(
+                stock_code,
+                emit_callback=trace_callback,
+                model=provider,
             )
-        finally:
-            loop.close()
+        )
     except Exception as e:
         trace.append({
             "event_type": "fatal_error",

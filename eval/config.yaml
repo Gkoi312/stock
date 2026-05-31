@@ -24,3 +24,8 @@ thresholds:
   debate_quality_min: 1           # 至少 1 分
   reasoning_coherence_min: 1      # 至少 1 分
   conclusion_plausibility_min: 1  # 至少 1 分
+
+# 评分 Prompt 长度控制（debate 节点本身不截断输出，此处仅防止 Judge prompt 过长）
+scoring:
+  debate_field_max_chars: 0       # 0=不截断，使用 debate_history 全文；>0 则每字段最多 N 字符
+  judge_report_max_chars: 0       # 0=不截断裁判报告

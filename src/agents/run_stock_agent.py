@@ -12,6 +12,47 @@ if project_root not in sys.path:
 from src.agents.graph import create_agent_by_stock_code_graph
 from src.agents.agent_config import get_llm_by_provider
 
+
+def _coerce_text(value) -> str:
+    """将 LLM 返回值统一转为字符串（兼容 Gemini 等 list 格式 content）"""
+    if value is None:
+        return ""
+    if isinstance(value, list):
+        parts = []
+        for block in value:
+            if isinstance(block, dict) and block.get("type") == "text":
+                parts.append(block.get("text", ""))
+            elif isinstance(block, str):
+                parts.append(block)
+        return "".join(parts)
+    return str(value)
+
+
+def _normalize_debate_history(history) -> list:
+    """规范化辩论历史，供评测与 API 消费"""
+    normalized = []
+    for record in history or []:
+        if not isinstance(record, dict):
+            continue
+        normalized.append({
+            "round": record.get("round"),
+            "bull": _coerce_text(record.get("bull")),
+            "bear": _coerce_text(record.get("bear")),
+            "key_dispute": _coerce_text(record.get("key_dispute")),
+            "summary": _coerce_text(record.get("summary")),
+        })
+    return normalized
+
+
+def _build_analysis_context(final_state: Dict) -> Dict:
+    """提取分析中间产物，供评测框架与 API 使用"""
+    return {
+        "news_summary": _coerce_text(final_state.get("news", "")),
+        "technical_view": _coerce_text(final_state.get("technical_view", "")),
+        "judge_report": _coerce_text(final_state.get("judge_report", "")),
+        "debate_history": _normalize_debate_history(final_state.get("debate_history", [])),
+    }
+
 def main():
     """
     个股智能分析入口
@@ -118,11 +159,7 @@ async def run_agent_logic(stock_code: str, emit_callback=None, model: str = None
     print(f"jjj2jjj:\n{report_json}")
 
     # 提取分析过程中的中间内容，供调用方保存详情
-    analysis_context = {
-        "news_summary":   final_state.get("news", ""),
-        "technical_view": final_state.get("technical_view", ""),
-        "judge_report":   final_state.get("judge_report", ""),
-    }
+    analysis_context = _build_analysis_context(final_state)
 
     if emit_callback and report_json:
         emit_callback('ai_finish', {'result': report_json})

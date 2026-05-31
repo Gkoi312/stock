@@ -32,6 +32,18 @@ class EvalEnvAdapter(ContextDecorator):
     def _mock_get_realtime_stock_news(self, *args, **kwargs):
         return self.fixture.get("realtime_news", "")
 
+    def _mock_score_news_lines(self, raw_text):
+        scored = self.fixture.get("scored_news", [])
+        if scored:
+            return scored
+        if not raw_text:
+            return []
+        return [
+            {"title": line.strip(), "label": "neutral", "value": 0.0}
+            for line in raw_text.splitlines()
+            if len(line.strip()) > 10
+        ]
+
     def _mock_get_mcp_tools(self):
         return []
 
@@ -54,6 +66,7 @@ class EvalEnvAdapter(ContextDecorator):
                 "src.infrastructure.mcp.client.get_mcp_tools",
                 side_effect=self._mock_get_mcp_tools,
             ),
+            patch(f"{news}._score_news_lines", side_effect=self._mock_score_news_lines),
         ]
         for p in self._patches:
             p.start()

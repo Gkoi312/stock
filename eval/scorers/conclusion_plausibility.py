@@ -38,6 +38,13 @@ def score_conclusion_plausibility(
             "details": {"error": "stock_details 为空"},
         }
 
+    if not llm:
+        return {
+            "passed": False,
+            "value": 0,
+            "details": {"error": "Judge LLM 未初始化，无法评分"},
+        }
+
     recommendation = stock_details[0].get("recommendation", "未知")
     tp = stock_details[0].get("tp", "")
     sl = stock_details[0].get("sl", "")
@@ -130,7 +137,7 @@ def score_conclusion_plausibility(
         }
     except Exception as e:
         return {
-            "passed": True,
-            "value": 1,
+            "passed": False,
+            "value": 0,
             "details": {"error": f"结论合理性评分 LLM 调用失败: {e}"},
         }

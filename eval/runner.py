@@ -16,6 +16,12 @@ import json
 import logging
 import os
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
+from datetime import datetime
+from typing import Any, Dict, List
+
+import yaml
 
 # 确保项目根目录在路径中（必须在 eval.* 导入之前）
 project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -26,12 +32,8 @@ if project_root not in sys.path:
 if sys.platform == "win32":
     import io
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
-import time
-from datetime import datetime
-from typing import Any, Dict, List
 
-import yaml
-
+from eval.report_format import format_eval_report
 from eval.run_agent import run_agent
 from eval.scorers import (
     score_conclusion_plausibility,
@@ -154,11 +156,13 @@ def load_saved_records(result_path: str) -> List[Dict]:
 
 def _resolve_judge_report(analysis_context: Dict, trace: List[Dict]) -> str:
     judge_report = analysis_context.get("judge_report", "")
-    if not judge_report:
-        judge_traces = [t for t in trace if "judge" in t.get("event_type", "").lower()]
-        if judge_traces:
-            judge_report = "\n".join(t.get("payload_summary", "") for t in judge_traces)
-    return judge_report
+    if judge_report:
+        return judge_report
+    for t in reversed(trace):
+        summary = t.get("payload_summary", "")
+        if "终裁" in summary or "裁判点评" in summary:
+            return summary
+    return ""
 
 
 def _compute_totals(scores: Dict[str, Dict]) -> Dict:
@@ -172,6 +176,32 @@ def _compute_totals(scores: Dict[str, Dict]) -> Dict:
     }
 
 
+def _apply_thresholds(scores: Dict[str, Dict], config: Dict) -> Dict[str, Dict]:
+    """用 config.yaml 中的 thresholds 覆盖各维度 passed 判定"""
+    thresholds = config.get("thresholds", {})
+    for dim, result in scores.items():
+        min_key = f"{dim}_min"
+        if min_key in thresholds:
+            result["passed"] = result["value"] >= thresholds[min_key]
+    return scores
+
+
+def _scoring_config(config: Dict) -> Dict:
+    return config.get("scoring", {}) if config else {}
+
+
+def _run_agent_with_timeout(stock_code: str, provider: str, fixture: Dict, timeout_s: int):
+    """在独立线程中运行 Agent，超时则抛出 TimeoutError"""
+    def _target():
+        EvalEnvAdapter = _get_eval_env_adapter()
+        with EvalEnvAdapter(fixture):
+            return run_agent(stock_code, provider=provider)
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        future = executor.submit(_target)
+        return future.result(timeout=timeout_s)
+
+
 def run_scorers(
     result_json: Any,
     analysis_context: Dict,
@@ -179,11 +209,13 @@ def run_scorers(
     fixture: Dict,
     judge_llm: Any,
     dimensions: List[str],
+    config: Dict = None,
 ) -> Dict[str, Dict]:
     """按指定维度运行评分器，返回 scores 字典"""
     scores: Dict[str, Dict] = {}
     debate_history = analysis_context.get("debate_history", [])
     judge_report = _resolve_judge_report(analysis_context, trace)
+    scoring = _scoring_config(config)
 
     for dim in dimensions:
         if dim == "json_validity":
@@ -197,6 +229,8 @@ def run_scorers(
                 report_json=result_json,
                 fixture=fixture,
                 llm=judge_llm,
+                max_field_chars=scoring.get("debate_field_max_chars", 0),
+                judge_report_max_chars=scoring.get("judge_report_max_chars", 0),
             )
         elif dim == "reasoning_coherence":
             scores[dim] = score_reasoning_coherence(
@@ -218,6 +252,9 @@ def run_scorers(
             f"   📝 {dim:<25} {'✅' if result['passed'] else '❌'} "
             f"(value={result['value']})"
         )
+
+    if config:
+        scores = _apply_thresholds(scores, config)
 
     return scores
 
@@ -301,12 +338,25 @@ def run_single_case(
         # ── Step 1: 运行 Agent ──
         t_start = time.time()
         agent_provider = config.get("llm", {}).get("provider", None)
+        timeout_s = config.get("run", {}).get("timeout_per_case_seconds")
         try:
-            EvalEnvAdapter = _get_eval_env_adapter()
-            with EvalEnvAdapter(fixture):
-                result_json, analysis_context, trace = run_agent(
-                    stock_code, provider=agent_provider
+            if timeout_s and timeout_s > 0:
+                result_json, analysis_context, trace = _run_agent_with_timeout(
+                    stock_code, agent_provider, fixture, timeout_s
                 )
+            else:
+                EvalEnvAdapter = _get_eval_env_adapter()
+                with EvalEnvAdapter(fixture):
+                    result_json, analysis_context, trace = run_agent(
+                        stock_code, provider=agent_provider
+                    )
+        except FuturesTimeoutError:
+            msg = f"Agent 运行超时（>{timeout_s}s）"
+            logger.error(f"❌ {msg}")
+            record["errors"].append(msg)
+            result_json = None
+            analysis_context = {"error": msg}
+            trace = []
         except Exception as e:
             logger.error(f"❌ Agent 运行异常: {e}")
             record["errors"].append(f"Agent 运行异常: {e}")
@@ -330,6 +380,7 @@ def run_single_case(
         fixture=fixture,
         judge_llm=judge_llm,
         dimensions=dimensions,
+        config=config,
     )
 
     # ── Step 3: 汇总 ──
@@ -346,18 +397,32 @@ def run_single_case(
     return record
 
 
-def save_results(records: List[Dict], results_dir: str):
-    """将评测结果写入 JSONL 文件"""
+def save_results(records: List[Dict], results_dir: str) -> Dict[str, str]:
+    """将评测结果写入 JSONL / 格式化 JSON / Markdown 报告"""
     os.makedirs(results_dir, exist_ok=True)
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    output_path = os.path.join(results_dir, f"eval_{timestamp}.jsonl")
+    base_name = f"eval_{timestamp}"
 
-    with open(output_path, "w", encoding="utf-8") as f:
+    jsonl_path = os.path.join(results_dir, f"{base_name}.jsonl")
+    json_path = os.path.join(results_dir, f"{base_name}.json")
+    md_path = os.path.join(results_dir, f"{base_name}_report.md")
+
+    with open(jsonl_path, "w", encoding="utf-8") as f:
         for record in records:
             f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
-    logger.info(f"\n📁 结果已写入: {output_path}")
-    return output_path
+    with open(json_path, "w", encoding="utf-8") as f:
+        json.dump(records, f, ensure_ascii=False, indent=2)
+
+    with open(md_path, "w", encoding="utf-8") as f:
+        f.write(format_eval_report(records))
+
+    logger.info(f"\n📁 结果已写入:")
+    logger.info(f"   JSONL（CI）:  {jsonl_path}")
+    logger.info(f"   JSON（可读）: {json_path}")
+    logger.info(f"   Markdown:     {md_path}")
+
+    return {"jsonl": jsonl_path, "json": json_path, "markdown": md_path}
 
 
 def print_summary(records: List[Dict]):
