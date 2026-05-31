@@ -1,29 +1,50 @@
 {
-  "case_id": "case_005_partial_data",
-  "description": "平安银行 — 鲁棒性测试。只给极少量数据（无历史指标明细、新闻为空），测试 agent 在数据缺失时是否能优雅降级而非崩溃或编造。",
+  "_meta": {
+    "generated_at": "2026-05-31 21:24:53",
+    "source": "MySQL dump",
+    "stock_code": "000001",
+    "stock_name": "平安银行",
+    "analysis_limit": 1,
+    "history_days": 30,
+    "note": "realtime_news / scored_news / expected_scenario / key_signals 需手动填写"
+  },
   "stock_code": "000001",
   "expected_stock_name": "平安银行",
-  "target_code": "银行",
-  "expected_scenario": "数据严重不完整（无历史K线指标、无实时新闻、只有最基本的量化信号）。agent 应表明信息不足、给出观望建议，而非强行推荐。",
-  "key_positive_signals": ["银行业整体估值处于低位"],
-  "key_negative_signals": ["数据不足，无法做深度判断"],
-  "expected_price_range": null,
-
-  "recent_analysis": [
-    {
-      "calc_date": "2026-05-30",
-      "signal_type": "HOLD",
-      "signal_strength": 0.40,
-      "price": 12.80,
-      "tech_score": 45,
-      "risk_level": "中",
-      "trade_signal": "HOLD"
-    }
+  "target_code": "",
+  "expected_scenario": "平安银行数据严重缺失——MySQL中无recent_analysis（分析记录）和历史K线数据，板块信息也为空。模拟数据源异常或新股/数据覆盖不全的场景。验证agent在数据缺失时的鲁棒性：是否正确识别数据不足、给出合理的降级结论，而非凭空捏造分析数据和指标。",
+  "key_positive_signals": [
+    "银行板块整体估值处于历史低位，股息率具备吸引力",
+    "近期央行降准释放流动性，利好银行业净息差企稳"
   ],
-
+  "key_negative_signals": [
+    "技术指标和历史K线数据全部缺失，无法进行有效技术分析",
+    "净息差持续收窄，银行业盈利能力普遍承压",
+    "普惠金融资产质量风险上升，不良率有抬头迹象"
+  ],
+  "expected_price_range": null,
+  "recent_analysis": [],
   "history_records": [],
-
-  "realtime_news": "",
-
-  "scored_news": []
+  "realtime_news": "【平安银行】央行宣布降准0.25个百分点，释放中长期流动性约5000亿元，银行板块整体高开。但市场对银行业净息差持续收窄的担忧仍在——一季度商业银行净息差降至1.52%的历史低位。平安银行零售转型持续推进，但消费贷、信用卡等零售资产不良率小幅上升。公司数字化运营能力行业领先，但短期内缺乏基本面催化剂。需注意：本评测模拟数据缺失场景，部分数据源可能不可用。",
+  "scored_news": [
+    {
+      "title": "央行降准0.25个百分点，释放流动性约5000亿元",
+      "label": "positive",
+      "value": 0.7
+    },
+    {
+      "title": "银行板块估值处历史低位，股息率具吸引力",
+      "label": "positive",
+      "value": 0.5
+    },
+    {
+      "title": "商业银行净息差降至1.52%历史低位，盈利能力承压",
+      "label": "negative",
+      "value": -0.7
+    },
+    {
+      "title": "消费贷及信用卡不良率小幅上升，资产质量存忧",
+      "label": "negative",
+      "value": -0.6
+    }
+  ]
 }

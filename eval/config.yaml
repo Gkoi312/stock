@@ -17,13 +17,16 @@ run:
   timeout_per_case_seconds: 300   # 单个 case 最大运行时间
   results_dir: "results"
 
-# 评分阈值（可选，用于 CI 门禁）
+# 评分阈值（用于 CI 门禁）
+# json_validity 为二值（0/1），其余维度为 0/1/2（均值聚合后为 0~2 四舍五入）
+# 1 分 = "部分满足，有不足但不致命"，2 分 = "完全满足"
+# 日常开发可用 1 作为 warning 线，CI 门禁建议用 2 确保高质量
 thresholds:
   json_validity_min: 1            # 0=不通过 1=通过（此维度为二值）
-  factual_consistency_min: 1      # 至少 1 分
-  debate_quality_min: 1           # 至少 1 分
-  reasoning_coherence_min: 1      # 至少 1 分
-  conclusion_plausibility_min: 1  # 至少 1 分
+  factual_consistency_min: 2      # 要求完全一致，无幻觉
+  debate_quality_min: 2           # 要求论点实质、回应有效、裁判合理
+  reasoning_coherence_min: 2      # 要求数据支撑、逻辑完整、风险覆盖
+  conclusion_plausibility_min: 2  # 要求方向正确、止盈止损合理、理由充分
 
 # 评分 Prompt 长度控制（debate 节点本身不截断输出，此处仅防止 Judge prompt 过长）
 scoring:

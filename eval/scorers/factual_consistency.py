@@ -1,15 +1,90 @@
-"""
-混合评分器：事实一致性
+"""混合评分器：事实一致性
 
-静态部分：交叉比对 report 中的股票代码/名称与 fixture 数据
+静态部分：交叉比对 report 中的股票代码/名称/价格/指标数值与 fixture 数据
 LLM 部分：判断 agent 输出中是否存在捏造信息（幻觉检测）
 """
 import json
-from typing import Dict, Optional
+import re
+from typing import Dict, List, Optional
+
+from . import parse_llm_json
+
+
+def _collect_fixture_indicators(recent_analysis: List[Dict], history_records: List[Dict]) -> Dict[str, List[float]]:
+    """从 fixture 数据中收集所有技术指标的取值范围，用于与 report 交叉比对"""
+    indicators: Dict[str, List[float]] = {}
+
+    numeric_fields = [
+        "price", "rsi", "macd", "atr", "volume_ma5",
+        "ma5", "ma10", "ma20", "ma60",
+        "boll_upper", "boll_middle", "boll_lower",
+        "volume", "open", "high", "low", "close",
+    ]
+
+    for record in list(recent_analysis) + list(history_records):
+        for field in numeric_fields:
+            val = record.get(field)
+            if val is not None:
+                try:
+                    indicators.setdefault(field, []).append(float(val))
+                except (ValueError, TypeError):
+                    pass
+
+    return indicators
+
+
+def _check_indicators_in_text(text: str, fixture_indicators: Dict[str, List[float]], item_idx: int) -> List[str]:
+    """检查 report 文本中引用的技术指标数值是否在 fixture 数据范围内"""
+    issues = []
+
+    # 中英文混合指标名称 → fixture 字段映射 + 正则模式
+    # 分隔符覆盖：英文标点(:()、中文标点(：)、中文连接词(为/是/约/达到/在)
+    _SEP = r"[：:(\s]*(?:为|是|约|达到|在|值)?[：:(\s]*"
+    indicator_patterns = [
+        ("rsi", re.compile(rf"RSI{_SEP}(\d+\.?\d*)", re.IGNORECASE)),
+        ("macd", re.compile(rf"MACD{_SEP}(\-?\d+\.?\d*)", re.IGNORECASE)),
+        ("atr", re.compile(rf"ATR{_SEP}(\d+\.?\d*)", re.IGNORECASE)),
+        ("boll_upper", re.compile(rf"布林上轨{_SEP}(\d+\.?\d*)")),
+        ("boll_middle", re.compile(rf"布林中轨{_SEP}(\d+\.?\d*)")),
+        ("boll_lower", re.compile(rf"布林下轨{_SEP}(\d+\.?\d*)")),
+        ("ma5", re.compile(rf"MA5{_SEP}(\d+\.?\d*)")),
+        ("ma10", re.compile(rf"MA10{_SEP}(\d+\.?\d*)")),
+        ("ma20", re.compile(rf"MA20{_SEP}(\d+\.?\d*)")),
+        ("ma60", re.compile(rf"MA60{_SEP}(\d+\.?\d*)")),
+        ("volume", re.compile(rf"(?:成交量|量能){_SEP}(\d+\.?\d*)\s*万")),
+        # 额外模式：中文描述中的指标引用，如 "RSI 读数 65.3"、"MACD 为 -4.5"
+        ("rsi", re.compile(r"RSI\s*(?:读数|数值|值)?[：:(\s]*(\d+\.?\d*)", re.IGNORECASE)),
+        ("macd", re.compile(r"MACD\s*(?:柱线|柱|值|数值)?[：:(\s]*(\-?\d+\.?\d*)", re.IGNORECASE)),
+    ]
+
+    for field_name, pattern in indicator_patterns:
+        fixture_values = fixture_indicators.get(field_name, [])
+        if len(fixture_values) < 2:
+            continue
+
+        fixture_min = min(fixture_values)
+        fixture_max = max(fixture_values)
+        # volume 容差放宽到 15%，其他指标 8%
+        tolerance = 0.15 if field_name == "volume" else 0.08
+
+        for match in pattern.finditer(text):
+            try:
+                reported_val = float(match.group(1))
+                allowed_min = fixture_min * (1 - tolerance)
+                allowed_max = fixture_max * (1 + tolerance)
+                if not (allowed_min <= reported_val <= allowed_max):
+                    issues.append(
+                        f"stock_details[{item_idx}].reason 中 {field_name.upper()}={reported_val} "
+                        f"超出 fixture 数据范围 [{fixture_min:.2f}, {fixture_max:.2f}]（容差 {tolerance*100:.0f}%）"
+                    )
+            except (ValueError, TypeError):
+                pass
+
+    return issues
 
 
 def _static_check(report_json: Dict, fixture: Dict) -> Dict:
-    """静态比对：代码和价格是否与 fixture 一致"""
+    """静态比对：代码、名称、价格、TP/SL 合理性、技术指标是否与 fixture 一致"""
     issues = []
 
     stock_details = report_json.get("stock_details", [])
@@ -17,25 +92,39 @@ def _static_check(report_json: Dict, fixture: Dict) -> Dict:
         return {"static_passed": False, "issues": ["stock_details 为空，无法比对"]}
 
     expected_code = fixture.get("stock_code", "")
+    expected_name = fixture.get("expected_stock_name", "")
+    expected_sector = fixture.get("target_code", "")
     fixture_price_range = fixture.get("expected_price_range", None)  # [low, high] 或 None
 
+    # 收集 fixture 中所有技术指标参考值
+    recent_analysis = fixture.get("recent_analysis", [])
+    history_records = fixture.get("history_records", [])
+    fixture_indicators = _collect_fixture_indicators(recent_analysis, history_records)
+
+    # fixture 最新价格
+    latest_fixture_price = None
+    if recent_analysis:
+        try:
+            latest_fixture_price = float(recent_analysis[0].get("price", None))
+        except (ValueError, TypeError):
+            pass
+
     for i, item in enumerate(stock_details):
-        # 检查股票代码
+        # ── 1. 股票代码 ──
         code = item.get("code", "")
         if expected_code and code != expected_code:
             issues.append(
                 f"stock_details[{i}].code='{code}' 与 fixture 中 stock_code='{expected_code}' 不一致"
             )
 
-        # 检查名称是否匹配（宽松匹配：包含关系即可）
-        expected_name = fixture.get("expected_stock_name", "")
+        # ── 2. 股票名称（宽松匹配：包含关系即可）──
         name = item.get("name", "")
         if expected_name and name and expected_name not in name and name not in expected_name:
             issues.append(
                 f"stock_details[{i}].name='{name}' 与预期名称 '{expected_name}' 不匹配"
             )
 
-        # 检查价格是否在预期范围内
+        # ── 3. 价格区间检查 ──
         if fixture_price_range and len(fixture_price_range) == 2:
             try:
                 price = float(item.get("price", 0))
@@ -45,11 +134,54 @@ def _static_check(report_json: Dict, fixture: Dict) -> Dict:
                         f"stock_details[{i}].price={price} 不在预期范围 [{low}, {high}] 内"
                     )
             except (ValueError, TypeError):
-                pass  # 价格非数值时跳过，由 LLM 审计负责检测
+                pass
+
+        # ── 4. 价格与 fixture 最新价格偏差 ──
+        if latest_fixture_price is not None:
+            try:
+                report_price = float(item.get("price", 0))
+                price_deviation = abs(report_price - latest_fixture_price)
+                if price_deviation > 1.0:  # 偏差超过 1 元视为异常
+                    issues.append(
+                        f"stock_details[{i}].price={report_price} 与 fixture 最新价格 {latest_fixture_price} "
+                        f"偏差 {price_deviation:.2f}，可能使用了错误的价格数据"
+                    )
+            except (ValueError, TypeError):
+                pass
+
+        # ── 5. TP/SL 合理性：TP > Price > SL ──
+        try:
+            price_val = float(item.get("price", 0))
+            tp_val = float(item.get("tp", 0))
+            sl_val = float(item.get("sl", 0))
+            if tp_val and price_val and tp_val <= price_val:
+                issues.append(
+                    f"stock_details[{i}].tp={tp_val} <= price={price_val}，止盈位不应低于当前价格"
+                )
+            if sl_val and price_val and sl_val >= price_val:
+                issues.append(
+                    f"stock_details[{i}].sl={sl_val} >= price={price_val}，止损位不应高于当前价格"
+                )
+        except (ValueError, TypeError):
+            pass
+
+        # ── 6. 板块归属检查（如果 report 提到完全错误的板块）──
+        sector_from_report = item.get("sector", "") or item.get("target_code", "")
+        if expected_sector and sector_from_report and sector_from_report != expected_sector:
+            issues.append(
+                f"stock_details[{i}].sector='{sector_from_report}' 与 fixture 中 target_code='{expected_sector}' 不一致"
+            )
+
+        # ── 7. 技术指标数值检查（提取 reason 中引用的 RSI/MACD/ATR 等数值）──
+        reason = item.get("reason", "")
+        if reason and fixture_indicators:
+            indicator_issues = _check_indicators_in_text(reason, fixture_indicators, i)
+            issues.extend(indicator_issues)
 
     return {
         "static_passed": len(issues) == 0,
         "issues": issues,
+        "indicators_checked": list(fixture_indicators.keys()) if fixture_indicators else [],
     }
 
 
@@ -108,12 +240,7 @@ def _llm_fact_check(report_json: Dict, fixture: Dict, llm) -> Dict:
 """
     try:
         resp = llm.invoke(prompt)
-        content = resp.content.strip() if hasattr(resp, "content") else str(resp).strip()
-        if content.startswith("```"):
-            content = content.split("```")[1]
-            if content.startswith("json"):
-                content = content[4:]
-        result = json.loads(content)
+        result = parse_llm_json(resp)
         return {
             "llm_score": int(result.get("score", 1)),
             "llm_issues": result.get("issues", []),

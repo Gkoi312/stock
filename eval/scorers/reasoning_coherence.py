@@ -1,5 +1,4 @@
-"""
-LLM-Judge Rubric 评分器：推理连贯性
+"""LLM-Judge Rubric 评分器：推理连贯性
 
 评估 Agent 的推理链条是否完整、逻辑是否自洽：
 1. 结论是否有数据支撑
@@ -8,6 +7,8 @@ LLM-Judge Rubric 评分器：推理连贯性
 """
 import json
 from typing import Dict, Optional
+
+from . import parse_llm_json
 
 
 def score_reasoning_coherence(
@@ -85,18 +86,14 @@ def score_reasoning_coherence(
 """
     try:
         resp = llm.invoke(prompt)
-        content = resp.content.strip() if hasattr(resp, "content") else str(resp).strip()
-        if content.startswith("```"):
-            content = content.split("```")[1]
-            if content.startswith("json"):
-                content = content[4:]
-        result = json.loads(content)
+        result = parse_llm_json(resp)
 
         data_score = int(result.get("data_support_score", 1))
         logic_score = int(result.get("logic_chain_score", 1))
         risk_score = int(result.get("risk_coverage_score", 1))
 
-        combined = min(data_score, logic_score, risk_score)
+        # 取均值而非 min()，避免一个子维度过低就一票否决整个维度
+        combined = round((data_score + logic_score + risk_score) / 3)
 
         return {
             "passed": combined >= 1,

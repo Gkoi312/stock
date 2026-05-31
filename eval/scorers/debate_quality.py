@@ -11,8 +11,9 @@ LLM-Judge Rubric 评分器：辩论质量
 说明：Agent battle 节点不限制 bull/bear 输出长度，debate_history 存全文。
       本评分器默认也使用全文；可通过 max_field_chars 设置安全上限。
 """
-import json
 from typing import Dict, List, Optional
+
+from . import parse_llm_json
 
 
 def _clip_text(text: str, max_chars: int) -> str:
@@ -114,18 +115,14 @@ def score_debate_quality(
 """
     try:
         resp = llm.invoke(prompt)
-        content = resp.content.strip() if hasattr(resp, "content") else str(resp).strip()
-        if content.startswith("```"):
-            content = content.split("```")[1]
-            if content.startswith("json"):
-                content = content[4:]
-        result = json.loads(content)
+        result = parse_llm_json(resp)
 
         sub_score = int(result.get("substance_score", 1))
         reb_score = int(result.get("rebuttal_score", 1))
         judge_score = int(result.get("judge_score", 1))
 
-        combined = min(sub_score, reb_score, judge_score)
+        # 取均值而非 min()，避免一个子维度过低就一票否决整个维度
+        combined = round((sub_score + reb_score + judge_score) / 3)
 
         return {
             "passed": combined >= 1,

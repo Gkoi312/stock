@@ -1,5 +1,4 @@
-"""
-LLM-Judge Rubric 评分器：结论合理性
+"""LLM-Judge Rubric 评分器：结论合理性
 
 基于给定数据（fixture），评估 Agent 最终推荐方向（买入/卖出/观望）是否合理。
 注意：不是判断推荐未来是否赚钱（那需要事后数据），而是判断「基于当前已知数据，
@@ -7,6 +6,8 @@ LLM-Judge Rubric 评分器：结论合理性
 """
 import json
 from typing import Dict, Optional
+
+from . import parse_llm_json
 
 
 def score_conclusion_plausibility(
@@ -109,18 +110,14 @@ def score_conclusion_plausibility(
 """
     try:
         resp = llm.invoke(prompt)
-        content = resp.content.strip() if hasattr(resp, "content") else str(resp).strip()
-        if content.startswith("```"):
-            content = content.split("```")[1]
-            if content.startswith("json"):
-                content = content[4:]
-        result = json.loads(content)
+        result = parse_llm_json(resp)
 
         dir_score = int(result.get("direction_score", 1))
         tpsl_score = int(result.get("tp_sl_score", 1))
         reason_score = int(result.get("reason_score", 1))
 
-        combined = min(dir_score, tpsl_score, reason_score)
+        # 取均值而非 min()，避免一个子维度过低就一票否决整个维度
+        combined = round((dir_score + tpsl_score + reason_score) / 3)
 
         return {
             "passed": combined >= 1,

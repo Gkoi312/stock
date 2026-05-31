@@ -186,8 +186,23 @@ def _apply_thresholds(scores: Dict[str, Dict], config: Dict) -> Dict[str, Dict]:
     return scores
 
 
-def _scoring_config(config: Dict) -> Dict:
-    return config.get("scoring", {}) if config else {}
+def _make_error_record(case: Dict, error_msg: str, dimensions: List[str]) -> Dict:
+    """构建统一的错误评测记录"""
+    return {
+        "case_id": case["id"],
+        "stock_code": case.get("stock_code", ""),
+        "timestamp": datetime.now().isoformat(),
+        "dry_run": False,
+        "result_json": None,
+        "analysis_context": {},
+        "trace": [],
+        "scores": {},
+        "total_score": 0,
+        "max_score": 0,
+        "passed": False,
+        "errors": [error_msg],
+        "dimensions_run": dimensions,
+    }
 
 
 def _run_agent_with_timeout(stock_code: str, provider: str, fixture: Dict, timeout_s: int):
@@ -215,7 +230,7 @@ def run_scorers(
     scores: Dict[str, Dict] = {}
     debate_history = analysis_context.get("debate_history", [])
     judge_report = _resolve_judge_report(analysis_context, trace)
-    scoring = _scoring_config(config)
+    scoring = config.get("scoring", {}) if config else {}
 
     for dim in dimensions:
         if dim == "json_validity":
@@ -595,21 +610,9 @@ def main():
             saved_record = saved_by_case.get(case["id"]) if args.score_only else None
             if args.score_only and not saved_record:
                 logger.error(f"❌ 结果文件中未找到 case: {case['id']}")
-                records.append({
-                    "case_id": case["id"],
-                    "stock_code": case.get("stock_code", ""),
-                    "timestamp": datetime.now().isoformat(),
-                    "dry_run": False,
-                    "result_json": None,
-                    "analysis_context": {},
-                    "trace": [],
-                    "scores": {},
-                    "total_score": 0,
-                    "max_score": 0,
-                    "passed": False,
-                    "errors": [f"结果文件中未找到 case: {case['id']}"],
-                    "dimensions_run": dimensions,
-                })
+                records.append(_make_error_record(
+                    case, f"结果文件中未找到 case: {case['id']}", dimensions,
+                ))
                 continue
 
             record = run_single_case(
@@ -624,21 +627,9 @@ def main():
             records.append(record)
         except Exception as e:
             logger.error(f"❌ Case {case['id']} 执行异常: {e}", exc_info=True)
-            records.append({
-                "case_id": case["id"],
-                "stock_code": case.get("stock_code", ""),
-                "timestamp": datetime.now().isoformat(),
-                "dry_run": args.dry_run,
-                "result_json": None,
-                "analysis_context": {},
-                "trace": [],
-                "scores": {},
-                "total_score": 0,
-                "max_score": 0,
-                "passed": False,
-                "errors": [f"执行异常: {e}"],
-                "dimensions_run": dimensions,
-            })
+            records.append(_make_error_record(
+                case, f"执行异常: {e}", dimensions,
+            ))
 
     # 输出结果
     save_results(records, results_dir)
