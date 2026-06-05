@@ -2,18 +2,21 @@
 import concurrent.futures
 import logging
 import time
-from datetime import datetime, date
+from datetime import date, datetime
 from threading import Lock
 from typing import Dict, List, Tuple
 
+import baostock as bs
 import pandas as pd
 import requests
 import schedule
 
-import baostock as bs
-from src.data_fetcher import get_realtime_data, get_historical_data_from_eastmoney, fetch_baostock_batch_item
+from src.data_fetcher import (
+    fetch_baostock_batch_item,
+    get_historical_data_from_eastmoney,
+    get_realtime_data,
+)
 from src.database import MySQLDatabase
-from src.email_sender import send_email_report
 from src.technical_analysis import TechnicalAnalyzer
 
 logger = logging.getLogger(__name__)
@@ -216,56 +219,81 @@ class QuantScheduler:
         latest = indicators_df.iloc[-1].copy()
         signals = []
         ma5, ma10, ma20 = float(latest.get('ma5', 0)), float(latest.get('ma10', 0)), float(latest.get('ma20', 0))
-        if ma5 > ma10 > ma20: signals.append('多头排列')
-        elif ma5 < ma10 < ma20: signals.append('空头排列')
+        if ma5 > ma10 > ma20: 
+            signals.append('多头排列')
+        elif ma5 < ma10 < ma20: 
+            signals.append('空头排列')
 
         rsi = float(latest.get('rsi', 50))
-        if rsi > 70: signals.append('RSI超买')
-        elif rsi < 30: signals.append('RSI超卖')
+        if rsi > 70: 
+            signals.append('RSI超买')
+        elif rsi < 30: 
+            signals.append('RSI超卖')
 
         macd, macd_signal = float(latest.get('macd', 0)), float(latest.get('macd_signal', 0))
-        if macd > macd_signal: signals.append('MACD金叉')
-        elif macd < macd_signal: signals.append('MACD死叉')
+        if macd > macd_signal: 
+            signals.append('MACD金叉')
+        elif macd < macd_signal: 
+            signals.append('MACD死叉')
 
         bb_position = float(latest.get('bb_position', 0.5))
-        if bb_position > 0.8: signals.append('布林上轨')
-        elif bb_position < 0.2: signals.append('布林下轨')
+        if bb_position > 0.8: 
+            signals.append('布林上轨')
+        elif bb_position < 0.2: 
+            signals.append('布林下轨')
         return signals
 
     def _calculate_tech_score(self, indicators: pd.Series, signals: List[str]) -> float:
         """计算技术评分"""
         score = 50.0
         rsi = float(indicators.get('rsi', 50))
-        if 40 <= rsi <= 60: score += 10
-        elif rsi < 30: score += 15
-        elif rsi > 70: score -= 10
+        if 40 <= rsi <= 60: 
+            score += 10
+        elif rsi < 30: 
+            score += 15
+        elif rsi > 70: 
+            score -= 10
 
-        if '多头排列' in signals: score += 15
-        elif '空头排列' in signals: score -= 10
-        if 'MACD金叉' in signals: score += 10
-        elif 'MACD死叉' in signals: score -= 10
+        if '多头排列' in signals: 
+            score += 15
+        elif '空头排列' in signals: 
+            score -= 10
+        if 'MACD金叉' in signals: 
+            score += 10
+        elif 'MACD死叉' in signals: 
+            score -= 10
 
         bb_position = float(indicators.get('bb_position', 0.5))
-        if bb_position < 0.3: score += 10
-        elif bb_position > 0.7: score -= 10
+        if bb_position < 0.3: 
+            score += 10
+        elif bb_position > 0.7: 
+            score -= 10
         return max(0, min(100, round(score, 1)))
 
     def _generate_trade_signal(self, tech_score: float) -> str:
         """生成交易信号"""
-        if tech_score >= 80: return 'STRONG_BUY'
-        elif tech_score >= 70: return 'BUY'
-        elif tech_score >= 40: return 'HOLD'
-        elif tech_score >= 20: return 'SELL'
-        else: return 'STRONG_SELL'
+        if tech_score >= 80: 
+            return 'STRONG_BUY'
+        elif tech_score >= 70: 
+            return 'BUY'
+        elif tech_score >= 40: 
+            return 'HOLD'
+        elif tech_score >= 20: 
+            return 'SELL'
+        else: 
+            return 'STRONG_SELL'
 
     def _assess_risk(self, indicators_df: pd.DataFrame) -> str:
         """评估风险等级"""
         latest = indicators_df.iloc[-1]
         atr, price = float(latest.get('atr', 0)), float(latest.get('close', 1))
         volatility = atr / price if price else 0
-        if volatility > 0.05: return '高'
-        elif volatility > 0.03: return '中'
-        else: return '低'
+        if volatility > 0.05: 
+            return '高'
+        elif volatility > 0.03: 
+            return '中'
+        else: 
+            return '低'
 
     def run_single_stock(self, stock_code: str):
         """对单只新增股票立即执行一次分析并保存结果。"""
@@ -290,7 +318,7 @@ class QuantScheduler:
         self._load_stock_pool()
         logger.info(f"开始执行第 {self.analysis_count + 1} 次分析任务")
         start_time = time.time()
-        all_results, charts = {}, {}
+        all_results= {}
 
         # baostock 登录一次，整批任务共享
         lg = bs.login()

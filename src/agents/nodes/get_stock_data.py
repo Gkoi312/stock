@@ -1,10 +1,11 @@
-from ..schemas import AgentState
-from ..schemas import Agent_Stock_State
-from ...database import MySQLDatabase
-from config.mysql_config import MYSQL_CONFIG
-import logging
 import json
+import logging
+
+from config.mysql_config import MYSQL_CONFIG
+
+from ...database import MySQLDatabase
 from ..agent_config import llm
+from ..schemas import Agent_Stock_State, AgentState
 
 logger = logging.getLogger(__name__)
 
@@ -18,8 +19,7 @@ def stock_data_node(state: AgentState):
     #    return {"stock_data": []}
 
     # 1. 获取全量可用的股票代码
-    logger.info(f"📈 正在获取股票的实时行情...")
-    all_stock_codes = db.get_all_sectors_with_stocks()
+    logger.info("📈 正在获取股票的实时行情...")
     selectors= db.get_all_sectors()
     
 
@@ -68,8 +68,8 @@ def get_stock_detail_data(state:Agent_Stock_State):
     """
     db = MySQLDatabase(MYSQL_CONFIG)
     stock_code = state.get("stock_code",[])
-    target_code= db.get_sectors_by_stock(stock_code)
-    history_records= db.get_stock_indicators_history_list(stock_code,30)#todo
-    recent_result = db.get_recent_analysis(stock_code,1)
+    target_code= db.get_sectors_by_stock(stock_code) # 查板块
+    history_records= db.get_stock_indicators_history_list(stock_code,30) # 30天指标
+    recent_result = db.get_recent_analysis(stock_code,1) # 最新信号
 
     return {"stock_data":recent_result,"history_records":history_records ,"target_code":target_code }

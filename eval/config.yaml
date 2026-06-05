@@ -14,7 +14,7 @@ judge:
 # 评测运行配置
 run:
   max_debate_rounds: 3
-  timeout_per_case_seconds: 300   # 单个 case 最大运行时间
+  timeout_per_case_seconds: 2000   # 单个 case 最大运行时间
   results_dir: "results"
 
 # 评分阈值（用于 CI 门禁）

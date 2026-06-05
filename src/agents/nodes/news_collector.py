@@ -1,16 +1,15 @@
-from ..schemas import AgentState
-from ..schemas import Agent_Stock_State
-from ..agent_config import llm, search_tool
+import concurrent.futures
 import json
 import logging
-import concurrent.futures
 from datetime import datetime
+
 from ..agent_config import llm as default_llm
-from ..dataflows.news.realtime_news import get_realtime_stock_news
+from ..dataflows.news.blog_insights import get_recent_blog_insights
 from ..dataflows.news.chinese_finance import get_market_breadth_data
 from ..dataflows.news.cls_news import get_cls_news
-from ..dataflows.news.sector_flows import get_sector_fund_flows, get_concept_movers
-from ..dataflows.news.blog_insights import get_recent_blog_insights
+from ..dataflows.news.realtime_news import get_realtime_stock_news
+from ..dataflows.news.sector_flows import get_concept_movers, get_sector_fund_flows
+from ..schemas import Agent_Stock_State, AgentState
 
 logger = logging.getLogger(__name__)
 
@@ -180,7 +179,7 @@ def news_collector_node_stock(state: Agent_Stock_State):
         mcp_tools = {t.name: t for t in get_mcp_tools()}
         tool = mcp_tools.get("get_news_data")
         if tool:
-            import json as _json, pandas as _pd
+            import json as _json
             result = tool.invoke({"symbol": stock_code, "recent_n": 20})
             if isinstance(result, str):
                 rows = _json.loads(result)
