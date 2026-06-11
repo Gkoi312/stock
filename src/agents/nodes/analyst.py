@@ -15,14 +15,15 @@ def market_analyst_node(state: AgentState):
     risks = state.get("bad_topics", [])
     stock_data = state.get("stock_data", [])
     news = state.get("news",[])
+    stock_name = state.get("stock_name", "") or ""
+    stock_code = state.get("stock_code", "")
 
     if not stock_data:
-        stock_name = state.get("stock_name", "") or ""
-        display_name = stock_name if stock_name else f"股票{state.get('stock_code', '未知')}"
+        display_name = stock_name if stock_name else f"股票{stock_code or '未知'}"
         fallback = json.dumps({
             "stock_details": [{
                 "name": display_name,
-                "code": state.get("stock_code", "未知"),
+                "code": stock_code or "未知",
                 "price": "N/A",
                 "recommendation": "观望",
                 "tp": "N/A",
@@ -52,8 +53,8 @@ def market_analyst_node(state: AgentState):
         "market_analysis": "这里是针对近期新闻热点的分析建议，控制在300字以内，逻辑清晰。",
         "stock_details": [
             {{
-                "name": "股票名称",
-                "code": "股票代码",
+                "name": "{stock_name}",
+                "code": "{stock_code}",
                 "price": "当前价格",
                 "recommendation": "买入/观望/卖出/卖出/回避（按上文场景说明选择）",
                 "tp": "目标价格（买入=止盈位，卖出=理想卖出价，均应 > 现价）",
@@ -141,18 +142,19 @@ def analyst_node(state: Agent_Stock_State):
     news = state.get("news",[])
     history_records = state.get("history_records",[])
     judge_report = state.get("judge_report",[])
+    stock_name = state.get("stock_name", "") or ""
+    stock_code = state.get("stock_code", "")
 
     # 构建精确数值卡片，LLM 只解读不编数
     fact_card = _build_fact_card(stock_data)
     if not stock_data:
         # 数据缺失时仍需返回合法 JSON，避免下游 clean_and_parse_llm_json 解析失败
         # 导致整个评测链路断裂（case_005 场景）
-        stock_name = state.get("stock_name", "") or ""
-        display_name = stock_name if stock_name else f"股票{state.get('stock_code', '未知')}"
+        display_name = stock_name if stock_name else f"股票{stock_code or '未知'}"
         fallback = json.dumps({
             "stock_details": [{
                 "name": display_name,
-                "code": state.get("stock_code", "未知"),
+                "code": stock_code or "未知",
                 "price": "N/A",
                 "recommendation": "观望",
                 "tp": "N/A",
@@ -188,6 +190,8 @@ def analyst_node(state: Agent_Stock_State):
 	4. reason 是你自己的最终分析结论。辩论是你的思考过程，不是外部来源——将辩论结论融入分析，不要写"多空辩论说…""裁判给出…"。
 	5. 不确定的推论必须标注推测语气（"推测""可能""未确认"）。
 
+		    【股票信息】: 名称={stock_name}  代码={stock_code}
+
 	    【事实卡片 — 精确技术指标】:
 	    {fact_card}
 
@@ -198,8 +202,8 @@ def analyst_node(state: Agent_Stock_State):
     {{
         "stock_details": [
             {{
-                "name": "股票名称",
-                "code": "股票代码",
+                "name": "{stock_name}",
+                "code": "{stock_code}",
                 "price": "当前价格",
                 "recommendation": "买入/观望/卖出/卖出/回避（按上文场景说明选择）",
                 "tp": "目标价格（买入=止盈位，卖出=理想卖出价，均应 > 现价）",

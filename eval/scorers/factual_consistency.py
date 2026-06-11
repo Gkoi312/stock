@@ -47,13 +47,17 @@ def _check_indicators_in_text(text: str, fixture_indicators: Dict[str, List[floa
 
     # 中英文混合指标名称 → fixture 字段映射 + 正则模式
     # 分隔符覆盖：英文标点(:()、中文标点(：)、中文连接词(为/是/约/达到/在)
-    _SEP = r"[：:(\s]*(?:为|是|约|达到|在|值)?[：:(\s]*"
+    # 注意：( 已从分隔符字符类中移除，避免 RSI(14)/ATR(14) 中的周期标注被误当成分隔符。
+    # (?:\(\d+\))? 前缀显式处理周期标注并跳过，不再依赖字符类中 ( 的歧义匹配。
+    _SEP = r"[：:\s]*(?:为|是|约|达到|在|值)?[：:\s]*"
     indicator_patterns = [
-        ("rsi", re.compile(rf"RSI{_SEP}(\d+\.?\d*)", re.IGNORECASE)),
+        # RSI(14) / ATR(14) 中的 "(14)" 是周期标注（不是指标值），必须跳过。
+        # (?:\(\d+\))? 让正则跳过可选的周期标注，再按 _SEP 匹配实际数值。
+        ("rsi", re.compile(rf"RSI(?:\(\d+\))?{_SEP}(\d+\.?\d*)", re.IGNORECASE)),
         ("macd_hist", re.compile(rf"MACD\s*(?:柱|柱线|柱状|柱状图|hist|histogram){_SEP}(\-?\d+\.?\d*)", re.IGNORECASE)),
         ("macd_signal", re.compile(rf"MACD\s*(?:信号线|DEA|signal){_SEP}(\-?\d+\.?\d*)", re.IGNORECASE)),
         ("macd", re.compile(rf"MACD\s*(?:DIF|快线)?{_SEP}(\-?\d+\.?\d*)", re.IGNORECASE)),
-        ("atr", re.compile(rf"ATR{_SEP}(\d+\.?\d*)", re.IGNORECASE)),
+        ("atr", re.compile(rf"ATR(?:\(\d+\))?{_SEP}(\d+\.?\d*)", re.IGNORECASE)),
         ("boll_upper", re.compile(rf"布林上轨{_SEP}(\d+\.?\d*)")),
         ("boll_middle", re.compile(rf"布林中轨{_SEP}(\d+\.?\d*)")),
         ("boll_lower", re.compile(rf"布林下轨{_SEP}(\d+\.?\d*)")),
@@ -63,7 +67,7 @@ def _check_indicators_in_text(text: str, fixture_indicators: Dict[str, List[floa
         ("ma60", re.compile(rf"MA60{_SEP}(\d+\.?\d*)")),
         # 注：volume 不走通用模式——它有 手/股 + 万/亿 的单位换算，单独处理（见 _check_volume_in_text）
         # 额外模式：中文描述中的指标引用，如 "RSI 读数 65.3"、"MACD 为 -4.5"
-        ("rsi", re.compile(r"RSI\s*(?:读数|数值|值)?[：:(\s]*(\d+\.?\d*)", re.IGNORECASE)),
+        ("rsi", re.compile(r"RSI(?:\(\d+\))?\s*(?:读数|数值|值)?[：:\s]*(\d+\.?\d*)", re.IGNORECASE)),
         # 兜底：只写 "MACD" 不加限定词时，尝试匹配所有 MACD 子字段（柱/信号线/DIF）
         ("macd_fallback", re.compile(r"MACD\s*(?:读数|数值|值)?[：:(\s]*(\-?\d+\.?\d*)", re.IGNORECASE)),
     ]
