@@ -110,3 +110,43 @@ stock_data → news_collector → technical_analyst → bull → bear → judge
 - **LLM-Judge 模型：** 默认使用 DeepSeek V4（与被评 agent 相同生态）
 - **Runner：** 纯 Python 脚本，命令行驱动
 - **数据格式：** JSONL（cases）+ YAML（config）
+
+---
+
+## 8. 测量完整性与运行指标（2026-06-05 增补）
+
+对照 eval-harness 两条第一性原理（测对东西 / 可定位失败）补强两点。
+
+### 8.1 三态评分（区分「评测故障」与「agent 真差」）
+
+**动机：** 原先所有 LLM scorer 的 `except` 都返回 `value:0`，导致 judge API 故障
+（如欠费 402、超时）与 agent 真实缺陷无法区分——会把基础设施问题误读成 agent 质量。
+
+**维度级 `status`：**
+| status | 含义 | value | passed |
+|--------|------|-------|--------|
+| `scored` | 正常评分 | 0/1/2 | true/false |
+| `error` | scorer 跑不起来（LLM 报错 / judge 输出无法解析 / 缺必需字段） | None | None |
+| `skipped` | 无可评对象（agent 未产出报告，无法 LLM-judge 不存在的报告） | None | None |
+
+**case 级 `case_status`：** `ok` / `agent_error`（抛错或超时）/ `scoring_error`（≥1 维度 error）/ `no_output`。
+
+**聚合规则：**
+- `total_score` / `max_score` **仅累加 scored 维度**。
+- 判定 `passed`：存在 `error` 维度或无任何 scored 维度 → `None`（**INVALID**，排除出通过率）；
+  否则取 scored 维度全通过与否。`skipped` 不令 case 失效——让已评维度（如 `json_validity`）的判定生效。
+- CI 退出码：仅全 PASS 才 0；FAIL 或 INVALID 均非 0（基础设施坏了应吵闹）。
+- `json_validity` 不参与三态改造：它是静态检查，不会因外部故障失败，0 是真实判决。
+
+### 8.2 Operational metrics（与正确性正交的独立信号）
+
+写入 `record["metrics"]`，**绝不混入 `scores`**：
+`debate_rounds`、`duration_s`、`llm_calls`、`prompt_tokens`/`completion_tokens`/`total_tokens`、`est_cost_cny`。
+
+**采集方式：** 在 `EvalEnvAdapter` 内包装 `ChatOpenAI.invoke`，对每次返回的 `usage_metadata`
+累加（见 `eval/metrics.py:TokenMeter`）——**零 agent 代码改动**。成本按 `config.yaml:pricing` 换算。
+
+**已知限制：**
+1. **无逐节点 token 归属**——需改 agent seam 传 LangChain callback（属未实施的 trace 评测方向），留作后续。
+2. **Gemini 不计量**——其用 `ChatGoogleGenerativeAI`（非 `ChatOpenAI`），本期只 patch ChatOpenAI（deepseek/doubao 生效）。
+3. **成本为估算上界**——pricing 表未计缓存命中折扣，需按官方实时价核对。

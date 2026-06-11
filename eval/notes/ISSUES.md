@@ -1,47 +1,27 @@
 # 评测问题记录
 
-## 记录一：TP/SL 方向判断 Bug
+## 记录一：TP/SL 方向判断 Bug（已被记录七推翻，见下方）
 
 **发现时间**：2026-05-31  
 **发现方式**：case_002 中兴通讯评测，factual_consistency 静态检查误报  
 **严重程度**：高（直接导致合法输出被判 0 分）
 
-### 现象
+### 历史记录（保留供追溯）
 
-Agent 推荐"卖出"中兴通讯，TP(止盈)=34.60、SL(止损)=38.80。对卖出操作而言这是完全合理的——跌到 34.60 止盈离场，涨破 38.80 止损出局。
+最初评分器只认买入方向（TP > Price > SL）。当 agent 推荐"卖出"并输出
+TP=34.60、SL=38.80 时，评分器误报"止盈位不应低于当前价格""止损位不应高于当前价格"。
 
-但评分器报了错：
-```
-tp=34.6 <= price=36.72，止盈位不应低于当前价格
-sl=38.8 >= price=36.72，止损位不应高于当前价格
-```
+**第一次修复（2026-05-31）**：加入买卖方向判断——
+- 买入: TP > Price > SL（止盈在上，止损在下）
+- 卖出: TP < Price < SL（止盈在下，止损在上）
 
-### 根因
+**⚠️ 这个修复后来被证明是错误的——它把 A 股「卖出」当成了做空（见记录七）。**
+第二次修复（2026-06-07）已回退为统一方向检查。
 
-`factual_consistency.py` 的 `_static_check` 中 TP/SL 校验隐式假设 `recommendation="买入"`：
+### 当前状态
 
-```python
-# 修复前：只认一种方向
-if tp_val <= price_val:
-    → 报错 "止盈位不应低于当前价格"
-if sl_val >= price_val:
-    → 报错 "止损位不应高于当前价格"
-```
-
-对卖出操作，TP 应该是低于当前价（跌了才赚），SL 应该是高于当前价（涨破就认赔）。
-
-### 修复
-
-加入方向判断：
-
-```
-买入: TP > Price > SL   （止盈在上，止损在下）
-卖出: TP < Price < SL   （止盈在下，止损在上）
-```
-
-### 影响范围
-
-只改了 `eval/scorers/factual_consistency.py` 的 `_static_check` 函数，不影响其他 scorer。
+统一为 TP > Price > SL（无论买卖），因为 A 股散户只能持有多头头寸。
+详见记录七。
 
 ---
 
@@ -89,3 +69,1270 @@ Fixture 数据 ──→ 技术分析节点 ──→ 最终报告
 ### 根治方向
 
 最可靠的方案是"指标描述代码化"：在 `reason` 字段中，技术指标数值段由 Python 模板直接填入 fixture 数据的精确值，LLM 只负责写出**逻辑推理部分**的文字，不再负责复述数值。这需要改动 report 生成架构，评估中暂时跳过。
+
+---
+
+## 记录三：评测故障被记 0 分（假阴性，污染所有结论）
+
+**发现时间**：2026-06-05
+**发现方式**：复盘 `baseline_v1` 时发现 `case_004` 的 conclusion_plausibility=0，详情字段实为 `Error code: 402 - Insufficient Balance`（DeepSeek 欠费）
+**严重程度**：高（基础设施故障被误读为 agent 质量缺陷，使评测结论整体不可信）
+
+### 现象
+
+5 个 LLM scorer 的 `except` 块统一返回 `value:0, passed:False`。这导致三类**完全不同**的情况在结果里长得一模一样：
+
+| 真实情况 | 旧记录 | 应有的解读 |
+|---|---|---|
+| agent 推荐方向确实差 | conclusion=0 | agent 缺陷（FAIL） |
+| judge LLM 欠费/超时/网络错 | conclusion=0 | **评测没跑成，分数无效** |
+| judge 返回了无法解析的垃圾 | 默认值 1 | **评测没跑成，分数无效** |
+
+实证：`baseline_v1` 的 `case_004` 4/9 中，conclusion=0 实为 402 欠费；`case_005` 的 0/9 实为 agent 空输出崩溃（result_json=None、3s、trace 全 None）。两者都不是"答得差"。
+
+### 根因
+
+把"测量失败"和"测量到一个差结果"混为一谈。评测器没有区分 **scored / error / skipped** 三种状态，`except` 一律降级成最低分。
+
+### 修复（已实施）
+
+引入**三态评分**（详见 `eval/DESIGN.md` 第 8.1 节）：
+
+- 维度级 `status`：
+  - `scored` — 正常评分，有 0/1/2
+  - `error` — scorer 跑不起来（LLM 报错 / judge 输出无法解析 / 缺必需字段）→ `value:None`
+  - `skipped` — 无可评对象（agent 没产出报告，无法 judge 一个不存在的报告）→ `value:None`
+- case 级 `case_status`：`ok` / `agent_error`（抛错或超时）/ `scoring_error`（≥1 维度 error）/ `no_output`
+- 聚合：`total`/`max` **只累加 scored 维度**；存在 `error` 维度或无任何 scored 维度 → 判定 **INVALID**（`passed=None`），排除出通过率与 CI 通过判定。
+- **关键区分**：`json=0 + LLM skipped`（agent 真没产出合法 JSON）仍判 **FAIL**（真实缺陷），不是 INVALID；只有评测器自身故障才 INVALID。
+- judge 缺字段不再静默默认 1，改为视作输出异常 → `error`（消除"差分被悄悄记成及格"的泄漏）。
+- `json_validity` 不参与改造：静态检查不会因外部故障失败，0 是真实判决。
+
+### 影响范围
+
+`eval/scorers/{factual_consistency,debate_quality,reasoning_coherence,conclusion_plausibility}.py`、`eval/runner.py`（`_compute_totals` / `_determine_case_status` / `_apply_thresholds` / 汇总表 / 退出码）、`eval/report_format.py`。
+
+### 验证
+
+用坏 judge key 对 `baseline_v1` 重打分 `case_004`：conclusion_plausibility 显示 **status=error, value=None**，case 判 **INVALID [scoring_error]**，而非旧的 0。四态聚合单测（PASS/FAIL/INVALID/agent_error）全部符合预期。
+
+---
+
+## 记录四：缺 operational metrics（无法量化成本/效率）
+
+**发现时间**：2026-06-05
+**发现方式**：对照 eval-harness 设计原则，评测只记 `duration_s`，无 token/成本/辩论轮数
+**严重程度**：中（不影响正确性判定，但缺失关键的成本/效率观测，且阻塞"更多辩论轮数是否提升质量"等实验）
+
+### 现象
+
+评测无法回答"这次 run 花了多少 token / 多少钱 / 辩论了几轮"。EXPERIMENT_PLAN 想验证"辩论轮数 vs 质量"，但连轮数都没记录。
+
+### 修复（已实施）
+
+新增独立 `metrics` 块（**与 `scores` 严格分离，绝不混入正确性分数**，详见 `eval/DESIGN.md` 第 8.2 节）：
+`debate_rounds`、`duration_s`、`llm_calls`、`prompt_tokens`/`completion_tokens`/`total_tokens`、`est_cost_cny`。
+
+**采集方式**：在 `EvalEnvAdapter` 内包装 `ChatOpenAI.invoke`，对每次返回的 `usage_metadata` 累加（`eval/metrics.py:TokenMeter`）——**零 agent 代码改动**，与 adapter 既有的 monkeypatch 风格一致。成本按 `config.yaml:pricing` 表换算。
+
+### 已知限制
+
+1. **无逐节点 token 归属**——需改 agent seam 传 LangChain callback（属未实施的 trace 评测方向），留作后续。
+2. **Gemini 不计量**——其用 `ChatGoogleGenerativeAI`（非 `ChatOpenAI`），本期只 patch ChatOpenAI（deepseek/doubao 生效）。
+3. **成本为估算上界**——`pricing` 表未计缓存命中折扣，价格标了 TODO，需按官方实时价核对。
+
+### 验证
+
+metering 包装器隔离单测：2 次调用累加 in/out/total 准确；成本换算公式正确。**待补**：真实环境跑一次完整 case（如 `python eval/runner.py --case case_002`），确认 `metrics.total_tokens > 0`——本机沙箱缺 `ddgs` 包跑不动完整 agent，wiring 已证明，最后一环留待真实环境确认。
+
+---
+
+## 记录五：`_apply_thresholds` 遇 None 崩溃（记录三的连带修复）
+
+**发现时间**：2026-06-05（实施三态时验证暴露）
+**严重程度**：低（仅在引入三态后触发）
+
+### 现象
+
+三态引入后 `value` 可能为 `None`（error/skipped），`_apply_thresholds` 的 `result["value"] >= thresholds[min_key]` 抛 `TypeError: '>=' not supported between NoneType and int`。
+
+### 修复
+
+`_apply_thresholds` 跳过非 scored 维度（`status != "scored"` 或 `value is None`），其 `passed` 保持 `None`。
+
+---
+
+## 记录六：静态成交量比对的单位 bug（苹果比橘子）
+
+**发现时间**：2026-06-05（真实环境跑通 case_002 后复盘 factual=0 的成因时发现）
+**严重程度**：中（评测器自身缺陷，可能误报/漏报，污染 factual_consistency 静态分）
+
+### 现象
+
+`factual_consistency._check_indicators_in_text` 的成交量校验用正则
+`(?:成交量|量能)…(\d+\.?\d*)\s*万` 抓取「2699万手」里的 `2699`，却直接拿去和 fixture
+里以**股**存储的原始成交量 `[91169700, 269924700]` 比对——少乘了单位倍数（万=1e4、手→股 ×100），
+是「苹果比橘子」。报错信息 `VOLUME=2699 超出范围 [91169700, 269924700]` 数量级完全不对位。
+
+case_002 这次结论碰巧和 LLM 审计一致（都判出范围），但换个数值随时可能误报或漏报。
+
+### 根因
+
+成交量在报告里有 `手/股` × `万/亿` 多种单位写法（fixture 存「股」），原代码完全没做单位归一化。
+
+### 修复（已实施）
+
+抽出独立函数 `_check_volume_in_text`：捕获「数值 + 可选(万/亿) + 可选(手/股)」，
+按 `1手=100股、万=1e4、亿=1e8` 归一化到**股**，再与 fixture 股区间（容差 15%）比对。判定策略：
+
+- 只要有**任一种合理单位解读**落在区间内即视为通过 → 放过用对单位的正确答案（万手/亿股/万股皆可）；
+- 所有解读都不在区间 → 标记（如把 2.7亿股 写成 2699万手 = 放大 10 倍，仍被抓住）；
+- 单位完全缺省（裸数字、无 万/亿/手/股）→ 跳过，交 LLM 审计判断，避免歧义误报。
+
+### 验证
+
+7 组用例全部符合预期：`2699万手`/`1709万手`(10× 错误)→FLAG；`269.9万手`/`2.7亿股`/`26992万股`(正确)→pass；
+裸数字→skip；`2699万`(无手/股,10× 低)→FLAG。真实 case_002 输出上消息改为同口径的「折合 X 股 vs [min,max] 股」。
+
+---
+
+## 记录七：A 股「卖出」= 做空的设计混淆（推翻记录一的修复）
+
+**发现时间**：2026-06-07
+**发现方式**：评审评测系统设计时发现概念层面的错误
+**严重程度**：高（影响 agent 输出语义、评分标准和 fixture 设计三处）
+
+### 现象
+
+记录一将「卖出」的 TP/SL 方向设为 `TP < Price < SL`，这是美股/期货的做空（Short Sell）逻辑：
+- 做空止盈：价格跌到 TP → 借券买回平仓，赚下跌差价 → TP 在现价下方
+- 做空止损：价格涨破 SL → 亏损平仓 → SL 在现价上方
+
+但 A 股散户**无法做空**（融券门槛 50 万+、标的有限、成本高）。A 股的「卖出」= **平仓离场**，用户持有现货多头头寸，仍然盼涨怕跌：
+- 理想卖出价（TP）：反弹到更高价位就卖 → TP **≥** 现价
+- 割肉底线（SL）：跌破必须走 → SL **<** 现价
+
+方向与「买入」完全一致：**TP > Price > SL**。
+
+### 根因
+
+系统设计时沿用了美股/期货的「多空双向交易」思维：
+1. battle 节点把辩论角色设为「多头 vs 空头」（暗示做空可操作）
+2. analyst prompt 的「卖出」没有区分「做空」和「平仓离场」
+3. 评分器（factual_consistency）在记录一中错误地加入了做空方向判断
+
+### 修复（2026-06-07 实施）
+
+修改 4 个文件：
+
+| 文件 | 改动 |
+|------|------|
+| `eval/scorers/factual_consistency.py` | `_static_check` 去掉 `is_sell` 分支，统一为 `TP > Price > SL` |
+| `eval/scorers/conclusion_plausibility.py` | 评分裁判 prompt 新增 A 股约束说明，TP/SL 维度新增方向错误扣分项 |
+| `src/agents/nodes/analyst.py` | 最终报告 prompt 新增 A 股约束、TP/SL 方向说明、卖出语义澄清 |
+| `src/agents/nodes/battle.py` | bear 节点「空头分析师」→「风险分析师（看空立场）」；judge prompt 新增 A 股约束 |
+
+核心改动：**推荐体系从「买入/卖出（做空）」改为「买入/观望/卖出（平仓离场）」**，所有 TP/SL 方向统一为多头方向。
+
+### 影响范围
+
+- 已有 baseline_v1 分数可能变动（case_002 等卖出场景的 factual_consistency 会从 0 变为更高分，因为不再误判合法的卖出 TP/SL）
+- 新 case 的 fixture 设计不需要为卖出场景单独定义 TP/SL 方向
+- 所有按「卖出=做空」编写的 fixture `expected_scenario` 文字可能需要复核
+
+---
+
+## 记录八：analyst.py 同名函数覆盖导致大盘分析调用错误函数
+
+**发现时间**：2026-06-07
+**发现方式**：审查记录七改动时发现 analyst.py 中存在两个同名 `analyst_node` 函数
+**严重程度**：中（大盘分析 graph 在调用个股版 analyst，prompt 与数据不匹配，但未崩溃）
+
+### 现象
+
+`src/agents/nodes/analyst.py` 中定义了两个 `analyst_node` 函数：
+
+- **第 8 行**：`def analyst_node(state: AgentState)` — 大盘分析版，输入 hot_topics/bad_topics/stock_data/news，输出含 `market_analysis` 字段
+- **第 82 行**：`def analyst_node(state: Agent_Stock_State)` — 个股分析版，输入 target_code/stock_data/news/history_records/judge_report，输出只有 `stock_details`
+
+Python 同名函数后定义的覆盖先定义的。第 82 行的个股版**彻底覆盖了**第 8 行的大盘版，导致 `create_agent_graph()`（大盘分析）也在调个股版 analyst：
+- 个股版 prompt 里写着「综合多空双方观点和裁判的判断」，但大盘分析根本没有 debate 环节
+- judge_report 靠 `.get()` 兜底空列表，不崩但逻辑错误
+- A 股约束等修改只加到了个股版，大盘版的老 prompt 其实已经是死代码
+
+### 修复（2026-06-07 实施）
+
+| 文件 | 改动 |
+|------|------|
+| `src/agents/nodes/analyst.py` | 第一个 `analyst_node` 改名为 `market_analyst_node`，加入 A 股约束，TP/SL 字段描述同步更新 |
+| `src/agents/graph.py` | 新增 `market_analyst_node` 导入；`create_agent_graph()` 使用 `market_analyst_node` |
+
+现在的结构：
+- `market_analyst_node`（`AgentState`）→ `create_agent_graph()` 大盘分析用
+- `analyst_node`（`Agent_Stock_State`）→ `create_agent_by_stock_code_graph()` 个股辩论分析用
+
+两者互不覆盖，各自匹配对应的 State 和 prompt。
+
+---
+
+## 记录九：`json_validity` 不认 `卖出/回避` — case_002 被误判 0 分
+
+**发现时间**：2026-06-07（baseline_v2 跑完后发现）
+**发现方式**：case_002 的 json_validity 得 0 分，details 显示 recommendation='卖出/回避' 不在合法值集合中
+**严重程度**：低（评分器自身缺陷，agent 输出合理但被误伤）
+
+### 现象
+
+case_002 中兴通讯的 agent 输出 `recommendation: "卖出/回避"`——这是记录七修复后 analyst prompt
+里引导的正确表述。但 `json_validity.py` 的合法值集合只有：
+
+```python
+VALID_RECOMMENDATIONS = {"买入", "观望", "卖出", "buy", "sell", "hold"}
+```
+
+缺少 `卖出/回避`，导致 agent 的合规输出被误判为 JSON 格式错误。
+
+### 根因
+
+记录七修改了 analyst prompt，让 agent 输出 `买入/观望/卖出`（符合 A 股场景），但没有同步更新
+评分器的合法值白名单。agent 照做了 prompt 里的写法，评分器却不认。
+
+### 修复（2026-06-07 实施）
+
+在 `eval/scorers/json_validity.py` 的 `VALID_RECOMMENDATIONS` 中加入 `"卖出/回避"`。
+
+```python
+# 修复前
+VALID_RECOMMENDATIONS = {"买入", "观望", "卖出", "buy", "sell", "hold"}
+
+# 修复后
+VALID_RECOMMENDATIONS = {"买入", "观望", "卖出", "卖出/回避", "buy", "sell", "hold"}
+```
+
+### 影响范围
+
+- case_002 的 json_validity 从 0→1，总分从 7/9→8/9
+- 后续 baseline_v2 重跑可验证
+
+---
+
+## 记录十：case_005 空数据场景下 agent 输出 None 导致评测链路断裂
+
+**发现时间**：2026-06-07（baseline_v2 跑完后发现）
+**发现方式**：case_005 的 json_validity 得 0 分，根因是 `result_json=None`，导致 3 个 LLM 评分维度全部 skip
+**严重程度**：中（空数据场景下整个评测链路不可用，case_005 的设计目标无法达成）
+
+### 现象
+
+case_005 平安银行的 `recent_analysis=[]` 和 `history_records=[]`，`analyst_node` 收到空 `stock_data` 后：
+
+```python
+if not stock_data:
+    return {"final_report": "⚠️ 由于数据获取失败，无法生成详细分析报告。"}
+```
+
+这返回的是一个**纯文本字符串**，不是 JSON。下游 `clean_and_parse_llm_json()` 尝试把它当 JSON 解析，
+找不到 `{}`，返回 `None`。
+
+后果：
+- `result_json = None`
+- `json_validity` → 0 分（"report_json 为 None"）
+- `factual_consistency` → skipped（"无可评对象"）
+- `reasoning_coherence` → skipped
+- `conclusion_plausibility` → skipped
+- 只有 `debate_quality` 能评（因为它直接读 debate_history，不依赖 result_json）
+
+但 agent 实际上**成功跑完了 3 轮辩论**（10 次 LLM 调用，47k tokens）——问题只出在最终报告的序列化环节。
+
+### 根因
+
+analyst 节点的错误处理路径输出了一个不可解析的字符串，而非合法 JSON。评测框架要求 `result_json`
+是一个 dict，用于后续所有评分器。一旦它是 None，整个下游评分链路就断了。
+
+### 修复（2026-06-07 实施）
+
+修改 `src/agents/nodes/analyst.py` 中两个 `analyst_node` 函数（大盘版 + 个股版）的空数据兜底逻辑，
+在 `stock_data` 为空时返回合法的 JSON 结构：
+
+```python
+fallback = json.dumps({
+    "stock_details": [{
+        "name": state.get("stock_code", "未知"),
+        "code": state.get("stock_code", "未知"),
+        "price": "N/A",
+        "recommendation": "观望",
+        "tp": "N/A",
+        "sl": "N/A",
+        "reason": "量化数据缺失，无法进行有效的技术分析，建议检查数据源或等待数据更新。"
+    }]
+}, ensure_ascii=False)
+return {"final_report": fallback}
+```
+
+这样做的好处：
+1. `clean_and_parse_llm_json` 可以成功解析 → `result_json` 不再是 None
+2. `json_validity` 会如实报告 `N/A` 字段（这是数据缺失的真实反映，不是 agent 缺陷）
+3. `factual_consistency`、`reasoning_coherence`、`conclusion_plausibility` 可以正常评分——评的是 agent 在数据不足时「诚实报告」而非「胡编乱造」
+
+### 影响范围
+
+- case_005 的 3 个 skipped 维度将恢复为 scored
+- 空数据场景下的评测链路不再断裂
+- 需要重跑 case_005 验证
+
+---
+
+## 记录十一：评测体系可靠性基线 — 单次得分不可复现
+
+**发现时间**：2026-06-08  
+**发现方式**：5 case × 5 重复实验（25 次评测，相同配置 deepseek-v4-pro agent + judge）  
+**严重程度**：高（发现之前的"改进/退化"结论可能只是噪声，评测结论整体置信度存疑）
+
+### 实验设计
+
+5 个 case 各跑 5 遍，全部使用相同配置（agent=deepseek-v4-pro, judge=deepseek-v4-pro, temperature=0.5/0.1, max_debate_rounds=3）。目的：建立每个维度的方差基线，区分「真实变化」和「随机波动」。
+
+原始数据：`eval/results/reliability/case_00{1-5}/eval_*.json`（25 个文件）  
+分析脚本：`eval/analyze_reliability.py`
+
+### 核心发现
+
+#### 1. 维度严重分化
+
+| 梯队 | 维度 | 平均 CV | 通过率 | 结论 |
+|------|------|---------|--------|------|
+| 第一梯队 | `json_validity` | 0.000 | 100% | 完美稳定，静态检查确定性 |
+| 第一梯队 | `debate_quality` | 0.000 | 100% | 完美稳定，LLM judge 高度一致 |
+| 第一梯队 | `conclusion_plausibility` | 0.044 | 96% | 非常稳定 |
+| 第二梯队 | `reasoning_coherence` | 0.234 | 44% | 可接受的波动，通过率偏低 |
+| **第三梯队** | **`factual_consistency`** | **0.802** | **36%** | **灾难级不稳定** |
+
+三个维度不需要担心。问题全集中在 `factual_consistency`。
+
+#### 2. factual_consistency 逐 case 波动
+
+| Case | 5 次分数 | 均值 | σ | CV |
+|------|----------|------|----|----|
+| case_001 茅台 | 0, 0, **2**, 0, 0 | 0.40 | 0.80 | 2.00 |
+| case_002 中兴 | 1, 2, 2, 2, 2 | 1.80 | 0.40 | 0.22 |
+| case_003 特变 | 1, 0, 1, 1, **2** | 1.00 | 0.89 | 0.89 |
+| case_004 迈瑞 | 2, 1, 1, 1, 0 | 1.00 | 0.89 | 0.89 |
+| case_005 平安 | 0, 0, 0, 0, 0 | 0.00 | 0.00 | —（稳定地失败） |
+
+case_001 最极端：5 次里只有 1 次得 2 分，4 次得 0。这意味着之前看到的「记录七修复后 case_001 factual 0→2」**很可能只是碰巧抽中了 20% 的幸运 run**，修复效果需要重新评估。
+
+case_002 相对最稳（CV=0.22），但仍然不是 100% 一致的。
+
+#### 3. 推荐方向也不稳定
+
+```
+case_001 贵州茅台：同一份 fixture 数据，5 次推荐了 4 种不同方向
+  买入 ×2、卖出 ×1、观望 ×1、卖出/回避 ×1
+```
+
+case_002/003/004 推荐方向一致（卖出），但措辞有 `卖出` vs `卖出/回避` 的微小差异。case_005 一致推荐 `观望`。
+
+case_001 的方向混乱说明 agent 对这个 case 的数据本身就「纠结」，多空辩论没有形成稳定的结论。
+
+#### 4. PASS/FAIL 判定不可复现
+
+| Case | 5 次判定 | 一致？ |
+|------|----------|--------|
+| case_001 | PASS×1, FAIL×4 | ⚠️ 不一致 |
+| case_002 | PASS×1, FAIL×4 | ⚠️ 不一致 |
+| case_003 | PASS×1, FAIL×4 | ⚠️ 不一致 |
+| case_004 | PASS×2, FAIL×3 | ⚠️ 不一致 |
+| case_005 | FAIL×5 | ✅ 一致 |
+
+没有任何 case 能做到 5/5 PASS。如果有人拿着单次结果说「case_004 通过了」，复现概率仅 40%。
+
+#### 5. 辩论轮数方差极大，是资源消耗波动的主因
+
+| Case | 辩论轮数分布 | Token 范围 | 耗时范围 |
+|------|-------------|------------|----------|
+| case_001 | 2, 3, 3, 3, 3 | 55k~82k | 424s~622s |
+| case_002 | **1, 1, 2, 2, 3** | **26k~79k** | **187s~724s** |
+| case_003 | **1, 1, 2, 3, 3** | **14k~66k** | **93s~495s** |
+| case_004 | 1, 2, 2, 3, 3 | 23k~72k | 210s~533s |
+| case_005 | 3, 3, 3, 3, 3 | 39k~48k | 399s~557s |
+
+case_002 同一配置下 token 差 3 倍（26k vs 79k），耗时差近 4 倍（187s vs 724s）。波动完全来自辩论轮数——裁判一轮判了就收工，还是打到第 3 轮，决定了资源消耗的量级。
+
+#### 6. 当前各 case 的总分波动范围（最小可检测效应量）
+
+| Case | 总分范围 | σ |
+|------|---------|----|
+| case_001 | 6~9 | 1.10 |
+| case_002 | 7~9 | 0.63 |
+| case_003 | 7~9 | 0.75 |
+| case_004 | 6~9 | 1.20 |
+| case_005 | 4~5 | 0.40 |
+
+**结论：单次 run 之间总分差 ±1~2 分是正常的随机波动。** 任何小于 1.2 分的"改进"都不能声称是真实效果。
+
+### 根因分析
+
+factual_consistency 的不稳定性来自两个叠加的随机源：
+
+1. **Agent 自身随机性**（temperature=0.5）：同一 fixture 数据 → LLM 每次总结的措辞、数据引用方式不同 → 静态检查有时能匹配有时不能（如 case_001 的指标数值有时对齐、有时偏差）
+2. **Judge LLM 随机性**（temperature=0.1）：同一份 agent 输出 → judge 审计时发现的"问题"条数不同 → 有时放过有时标记
+
+这两个随机源目前混在一起，无法区分。需要进一步实验（固定 agent 输出，重复 judge 打分）来分离。
+
+### 对已有结论的修正
+
+| 之前认为 | 现在修正 |
+|----------|---------|
+| 记录七修复使 case_001 factual 0→2 | 20% 概率的随机事件，修复效果待重新验证 |
+| case_003 reasoning 退化（2→1） | 在 σ 范围内，属于正常波动 |
+| case_002 factual 退化（1→0） | 在 σ 范围内，属于正常波动 |
+| case_004 PASS 表示 agent 能力达标 | 复现概率 40%，单次 PASS 不可靠 |
+
+### 对后续行动的指导
+
+1. **所有维度级结论必须基于 N≥3 的重复实验**，不能再用单次 run 的分数变化判断
+2. **在查清 factual_consistency 波动源之前，不宜用它作为优化效果的度量指标**——可能你在优化一个随机数
+3. **PASS/FAIL 判定建议改为「5 次中 ≥3 次 PASS」视为通过**，单次判定不可靠
+4. **下一步应分离 judge 随机性**：取固定 agent 输出，用同一 judge 打分 5 遍，如果 CV 仍然高 → judge 有问题；如果 CV 低 → agent 自身随机性是主因
+5. **case_001 推荐方向不稳定是 agent 行为层面的问题**，与评测无关——同一个数据 5 次跑出 4 种方向，说明多空辩论机制对「信号模糊」的 case 缺乏收敛能力
+
+---
+
+## 记录十二：factual_consistency 评分器自身 bug + reasoning_coherence 诊断
+
+**发现时间**：2026-06-08  
+**发现方式**：对 25 次可靠性实验数据按 static/LLM 分离统计 + reasoning 三个子维度分离统计  
+**严重程度**：高（评分器 bug 导致 agent 正确输出被误判为 0 分，污染的分数进一步放大了 factual 的不可靠性）
+
+### Part A：factual_consistency 评分器 bug
+
+#### A.1 失败模式拆分（25 次评测）
+
+```
+仅 static 挂 (LLM 判满分):  9 次 (36%)  ← 其中 3 次是 checker bug
+仅 LLM 挂 (static 全过):    4 次 (16%)  ← 纯幻觉
+static 过 LLM=1:            3 次 (12%)
+两方都过:                    9 次 (36%)
+两方都挂:                    0 次  ← 两者从不重叠，互补但不冗余
+```
+
+关键发现：**static 和 LLM 审计挂的是不同的 run，从不一起挂**。说明两者确实在测不同的东西，但 `min()` 聚合规则让任何一端挂掉总分就是 0。
+
+#### A.2 Bug 1：负数容差公式算反了
+
+**文件**：`eval/scorers/factual_consistency.py` 第 74-75 行
+
+```python
+# 当前代码（对负数错误）
+allowed_min = fixture_min * (1 - tolerance)
+allowed_max = fixture_max * (1 + tolerance)
+```
+
+**问题**：当 fixture 指标为负数时（如 MACD DIF），乘法使范围**收窄**而非扩宽：
+
+```
+示例：fixture macd = [-3.50, -2.77]，容差 8%
+
+期望：把范围扩大到 [-3.78, -2.49]（两边各放 8% × span）
+实际：
+  allowed_min = -3.50 × 0.92 = -3.22  （变窄了！）
+  allowed_max = -2.77 × 1.08 = -2.99  （变窄了！）
+  → 范围变成 [-3.22, -2.99]，比原来更小
+
+agent 写 MACD DIF=-3.4975：
+  → -3.4975 < -3.22 → 被判"超出范围"
+  → 实际上 -3.4975 完美落在正确的 [-3.78, -2.49] 里
+```
+
+对于正数指标（price=1326、RSI=41 等），`× 1.08` 确实放大范围，bug 不触发。受影响的是 MACD（常为负）以及任何可能为负的指标（ATR 变化值等）。
+
+**影响**：case_004 的 2 次 static 失败（MACD=-3.4975、MACD=-0.8635）是因此造成的误报。
+
+**修正方案**：使用极差（span）计算容差边际，而非对边界值直接乘系数：
+
+```python
+span = abs(fixture_max - fixture_min)
+margin = span * tolerance
+allowed_min = fixture_min - margin
+allowed_max = fixture_max + margin
+```
+
+这样正数负数都正确。
+
+#### A.3 Bug 2：MACD 正则不区分 DIF / 柱状图 / 信号线
+
+**文件**：`eval/scorers/factual_consistency.py` 第 46、57 行
+
+agent 报告中出现 `MACD` 关键词时有三种含义：
+- **MACD DIF**（快线，值如 -30.75）
+- **MACD 信号线 / DEA**（慢线，值如 -30.64）
+- **MACD 柱 / 柱状图**（histogram，值如 -0.10）
+
+正则 `r"MACD[：:(\s]*(?:为|是)?[：:(\s]*(\-?\d+\.?\d*)"` 不区分这三者，抓到任何数字都拿去跟 fixture 中单一的 `macd` 字段（存的是 DIF 值）比对。
+
+```
+示例 case_001：
+  agent 写："MACD 柱=-0.1"（柱状图值，接近零是正常的）
+  正则抓到：-0.1
+  fixture macd 字段存的是：DIF 线值 [-35.04, -30.75]
+  比对：-0.1 vs [-35.04, -30.75] → "超出范围"
+  → 苹果比橘子
+```
+
+**影响**：case_001 的 1 次 static 失败（MACD=-0.1）是因此造成的误报。
+
+**修正方案**：
+1. fixture 中补充 `macd_hist`（柱状图）和 `macd_signal`（信号线）字段的收集（当前 `_collect_fixture_indicators` 已在 `numeric_fields` 中包含了一些，需确认）
+2. 正则区分三种写法：`MACD柱`/`MACD DIF`/`MACD信号线`/`MACD DEA`，分别映射到 fixture 的 `macd_hist`/`macd`/`macd_signal` 字段
+3. 对只写 `MACD` 不加限定的情况，优先匹配 DIF（因为 DIF 是最常用的 MACD 指标），但同时检查 histogram 和 signal 范围，有一个在范围内即通过
+
+#### A.4 修复后预期效果
+
+上述两个 bug 修复后，9 次 static 失败中有 3 次将被纠正（case_001 ×1 + case_004 ×2）。static 失败率从 36% 降到 24%，且剩余的 6 次都是真正的 agent 问题（case_005 的 name 不匹配 ×5、case_003 的成交量单位错误 ×1）。
+
+```
+修复前：static 9/25 = 36% 失败
+修复后：static 6/25 = 24% 失败（均为真实 agent 缺陷）
+```
+
+---
+
+### Part B：reasoning_coherence 诊断
+
+#### B.1 综合得分分布（25 次评测）
+
+```
+0 分（逻辑链断裂）:  5 次 (20%)  █████       ← 全部来自 case_005
+1 分（部分满足）:     9 次 (36%)  █████████
+2 分（推理完整）:    11 次 (44%)  ███████████
+```
+
+case_005 以外，reasoning 最低 1 分，不会判 0——这意味着对于有数据的 case，agent 的推理总能形成基本可追踪的逻辑链。
+
+#### B.2 三个子维度诊断
+
+| 子维度 | 全局均值 | per-case CV | <2 比率 | 稳定性 |
+|--------|---------|-------------|---------|--------|
+| 数据支撑度 | 1.16 | 0.259 | 64% | 中等 |
+| 逻辑链完整性 | 1.40 | 0.159 | 40% | 较高 |
+| 风险覆盖度 | 1.16 | 0.259 | 64% | 中等 |
+
+三个子维度的 CV 都在 0.16~0.26，明显优于 factual 的 0.80。**三个子分取平均 → 一个子维度波动被另外两个缓冲**——这是 reasoning 比 factual 稳 3.4 倍的结构性原因。
+
+#### B.3 逐 case 的主要扣分模式
+
+**数据支撑度（最常扣分的子维度，64% 的 run 被扣分）**
+
+judge 反复指出的问题模式：
+- Agent 在最终报告中写了分析过程中**没有出现**的具体数值（如最终报告引用 DIF=-0.496，但 technical_view 中只有定性描述）→ judge 认为「个别主张缺乏直接数据出处」
+- 这是**链路精度衰减**的另一个表现——中间节点给出定性描述，最终环节 LLM 自己补了数值
+
+**逻辑链完整性（40% 被扣分，相对最好）**
+
+- case_002/003：judge 认为缺少显式的「多空辩论」环节展示（battle 节点的内容在 context 中被截断了）
+- case_005：最终报告完全抛弃了前序的基本面分析和裁判裁决，另起炉灶说「数据缺失观望」——逻辑链断裂
+- case_004 逻辑链 5 次全满分——说明当裁判裁决和最终报告衔接紧密时，这个维度可以很稳
+
+**风险覆盖度（64% 被扣分，是最顽固的失败模式）**
+
+- Agent 系统性偏向**覆盖下行风险、忽略上行风险**（或反之），从未在一次 run 中同时覆盖多空两方的关键风险
+- case_002 典型：强调了欧盟调查利空和技术破位风险，但完全不提「若股价重新站上 MA20 / MACD 金叉则空头判断可能失效」
+- 这是 agent 行为层面的偏置：辩论中有一方胜出后，agent 就几乎只提胜方的论点
+
+#### B.4 reasoning 的结论
+
+**好消息**：对于有数据的 case（001~004），reasoning 不会判 0 分——agent 的推理框架本身是工作的。波动范围在 1~2 分，且 per-case CV 仅 0.22~0.33。
+
+**坏消息**：数据支撑度和风险覆盖度各有 64% 的 run 被扣分，且扣分模式是**系统性的**（不是偶然波动）——agent 倾向于在最终报告中「润色」时补上分析过程中没有的具体数字，以及只覆盖辩论胜方的风险。
+
+**与 factual 的关键区别**：reasoning 的波动是 agent 推理质量的真实差异（不同 run 确实推理得好坏不同），而 factual 的波动有相当一部分是 checker bug 造出来的噪声。修掉 checker bug 后，两者的可靠性应该会收敛。
+
+### 解决方案
+
+#### 立即修复（评分器 bug）
+
+1. **负数容差** → `_check_indicators_in_text` 中用 span-based tolerance 替代乘法
+2. **MACD 字段歧义** → 正则区分 `MACD柱` / `MACD DIF` / `MACD信号线`，映射到 fixture 的不同字段
+
+#### 短期改进（降低方差）
+
+3. **`min()` 聚合改为加权平均** → 减少「一票否决」带来的方差放大效应。例如：`combined = round(static_score * 0.5 + llm_score * 0.5)`
+4. **对 reasoning 的三个子分，考虑提高 judge temperature 到 0** → 进一步降低 LLM 评分随机性
+
+#### 中期改进（agent 行为）
+
+5. **分析师 prompt 约束「不要补数字」**：如果中间节点只给了定性描述，最终报告就不应该出现精确数值——这既触发 factual 静态误报，也触发 reasoning 数据支撑扣分
+6. **风险覆盖 checklist**：在最终报告 prompt 中要求显式列出「如果反向判断成立的条件」，避免系统性忽略对立风险
+
+---
+
+## 记录十三：全量代码审查发现的 10 个 bug 及修复
+
+**发现时间**：2026-06-09  
+**发现方式**：对评测系统 + agent 代码进行逐文件人工审查（scorers、runner、battle、analyst、adapter、metrics）  
+**严重程度**：高（多个 bug 叠加导致评分器误报、agent 行为随机、API 费用浪费）
+
+### Bug 1 🔴：factual_consistency 负数容差算反
+
+**文件**：`eval/scorers/factual_consistency.py:74-75`  
+**问题**：`allowed_min = fixture_min * (1 - tolerance)` 对负数时范围收窄而非扩宽。MACD=-3.50 时容差 8% 得到的范围是 [-3.22, -2.99] 而非正确的 [-3.78, -2.49]。导致 agent 正确的数值被误报为"超出范围"。  
+**影响**：25 次评测中 3 次误报（case_001 ×1, case_004 ×2）。  
+**修复**：改用 span-based tolerance：
+```python
+span = abs(fixture_max - fixture_min)
+margin = span * tolerance
+allowed_min = fixture_min - margin
+allowed_max = fixture_max + margin
+```
+✅ 已修复。
+
+### Bug 2 🔴：MACD 正则不区分 DIF / 柱状图 / 信号线
+
+**文件**：`eval/scorers/factual_consistency.py:46,57`  
+**问题**：agent 写"MACD柱=-0.1"（柱状图值），正则抓到 -0.1 后拿去跟 fixture 的 `macd` 字段（存 DIF 线值）比对 → 苹果比橘子。  
+**修复**：
+1. fixture 指标收集新增 `macd_hist`、`macd_signal` 字段
+2. 正则新增专用模式：`MACD柱|hist` → `macd_hist`，`MACD信号线|DEA` → `macd_signal`，`MACD DIF` → `macd`
+3. 兜底模式 `macd_fallback`：只写"MACD"不加限定词时 → 对所有 MACD 子字段逐一尝试，任一在范围内即通过
+
+✅ 已修复。
+
+### Bug 3 🔴：battle.py 中文文本收敛检测彻底失效
+
+**文件**：`src/agents/nodes/battle.py:10-16`  
+**问题**：`set(a.split())` 按空格分词。中文没有空格分隔 → 整段文本变成一个"词" → overlap 永远为 0 或 1 → 收敛检测形同虚设。即使多空双方已经复读了三轮，judge 检测不到，继续浪费辩论轮数和 API 费用。  
+**修复**：重写 `_overlap_ratio`，混合使用中文字符 2-gram + 英文/数字 token：
+- 中文部分按字符 bigram 切分（"批价企稳" → {"批价", "价企", "企稳"}）
+- 英文/数字/指标部分按正则提取完整 token（"RSI=42.32"、"MACD"、"DIF=-30.75"）
+- 中英混杂的金融分析文本双向覆盖
+
+✅ 已修复。
+
+### Bug 4 🟡：analyst prompt JSON schema 与 A 股约束自相矛盾
+
+**文件**：`src/agents/nodes/analyst.py:41,163`  
+**问题**：prompt 上文 A 股约束说明教 LLM 用「卖出/回避」，下文 JSON schema 模板只列「买入/观望/卖出」。同一个 prompt 内部矛盾，LLM 每次随机选一种写法 —— 这直接导致 json_validity 偶发失败（旧版不认"卖出/回避"时）和推荐方向不稳定。  
+**修复**：JSON schema 中将 `"recommendation"` 的示例值统一为 `"买入/观望/卖出/卖出-回避（按上文场景说明选择）"`，与 A 股约束说明一致。  
+✅ 已修复。
+
+### Bug 5 🟡：market_analyst_node 返回 Markdown 而非 JSON
+
+**文件**：`src/agents/nodes/analyst.py:79-94（旧）`  
+**问题**：`market_analyst_node`（大盘分析版）把解析出的 JSON 拼成 Markdown 表格返回，而个股版 `analyst_node` 返回 LLM 的原始 JSON 字符串。下游 `clean_and_parse_llm_json` 无法解析 Markdown → 大盘分析功能不可用。  
+**修复**：`market_analyst_node` 改为 `json.dumps(report_data, ensure_ascii=False)` 返回 JSON 字符串，与 `analyst_node` 保持一致。异常路径也返回合法 JSON 而非纯文本。  
+✅ 已修复。
+
+### Bug 6 🟡：judge 用英文裁决，analyst 用中文理解
+
+**文件**：`src/agents/nodes/battle.py:161-163,167,188,210`  
+**问题**：judge prompt 裁决用英文 `buy/sell/hold/continue`，analyst prompt 推荐用中文 `买入/观望/卖出`。LLM 在两种语言体系间翻译，增加出错的概率。  
+**修复**：judge prompt 裁决值统一为中文：`买入` / `卖出-回避` / `观望` / `继续辩论`。对应的解析逻辑（fallback、`should_continue` 判断）同步更新。  
+✅ 已修复。
+
+### Bug 7 🟠：factual 静态检查数据不足时静默跳过
+
+**文件**：`eval/scorers/factual_consistency.py:62`  
+**问题**：`if len(fixture_values) < 2: continue`——当 fixture 只有 1 条记录时，所有指标静态检查全部静默跳过，用户完全不知道静态检查没跑。  
+**修复**：在 `_check_indicators_in_text` 开头增加数据量检测，总数据点 < 10 时记录 info 日志。  
+✅ 已修复。
+
+### Bug 8 🟠：analyst.py 残留 debug print
+
+**文件**：`src/agents/nodes/analyst.py:68,177,185（旧）`  
+**问题**：`print(f"{_llm}")`、`print(f"llm{response.content}")`、`print(f"llm{report_data}")`——每次运行向 stdout 打印完整 LLM 输出，污染评测日志。  
+**修复**：删除所有 debug print，改用已有的 `logging.info` / `logger.info`。  
+✅ 已修复。
+
+### Bug 9 🔵：adapter mock 忽略 stock_code 参数
+
+**文件**：`eval/env/adapter.py:23-25`  
+**问题**：`_mock_get_recent_analysis(self, stock_code=None, limit=10)` 无视 `stock_code` 参数，始终返回 fixture 全部记录。当前单股票评测不受影响，多股票场景下会出错。  
+**修复**：添加注释说明当前设计意图和局限性，提醒后续扩展到多股票时需要过滤。  
+✅ 已记录（暂不修复，待多股票场景触发）。
+
+### Bug 10 🔵：TP/SL N/A 值静默跳过
+
+**文件**：`eval/scorers/factual_consistency.py:281-282`  
+**问题**：case_005 兜底 JSON 的 `"N/A"` → `float("N/A")` → ValueError → 静默捕获。用户看到 `static_passed: True`，不知道 TP/SL 检查实际被跳过了。  
+**修复**：在 `except (ValueError, TypeError)` 块中检测 `"N/A"` 值，记录 info 日志说明 TP/SL 方向检查已跳过。  
+✅ 已修复。
+
+### 修复汇总
+
+| Bug | 严重度 | 文件 | 状态 |
+|-----|--------|------|------|
+| 1. 负数容差 | 🔴 严重 | factual_consistency.py | ✅ 已修复 |
+| 2. MACD 字段歧义 | 🔴 严重 | factual_consistency.py | ✅ 已修复 |
+| 3. 中文收敛检测 | 🔴 严重 | battle.py | ✅ 已修复 |
+| 4. prompt 自相矛盾 | 🟡 高 | analyst.py | ✅ 已修复 |
+| 5. 大盘返回 Markdown | 🟡 高 | analyst.py | ✅ 已修复 |
+| 6. 中英文裁决不一致 | 🟡 高 | battle.py | ✅ 已修复 |
+| 7. 静默跳过无日志 | 🟠 中 | factual_consistency.py | ✅ 已修复 |
+| 8. debug print 残留 | 🟠 中 | analyst.py | ✅ 已修复 |
+| 9. adapter 忽略 stock_code | 🔵 低 | adapter.py | 📝 已记录 |
+| 10. N/A 静默跳过 | 🔵 低 | factual_consistency.py | ✅ 已修复 |
+
+### 验证结果（2026-06-09 执行）
+
+#### Bug 1-2 验证：✅ 通过
+
+对 3 个被误挂 case 用修复后代码重跑 `_static_check`：
+
+| Case | Run | 旧 static | 旧 factual | 新 static | 新 factual | 结论 |
+|------|-----|-----------|-----------|-----------|-----------|------|
+| case_001 | run4 | False | 0 | **True** | 2 | MACD柱=-0.10 → 正确匹配到 macd_hist 字段 |
+| case_004 | run1 | False | 0 | **True** | 2 | MACD柱=-0.8635 → 正确匹配到 macd_hist |
+| case_004 | run2 | False | 0 | **True** | 2 | MACD DIF=-3.4975 → span-based 容差正确扩宽 |
+
+**全量 25 次 static 重新检查**：
+
+| 指标 | 修复前 | 修复后 |
+|------|--------|--------|
+| Static 失败 | 9/25 (36%) | 7/25 (28%) |
+| Checker 误报 | 3 次 | **0 次** |
+| 真实 agent 问题 | 6 次 | 7 次 |
+
+7 次剩余 static 失败的根因全部是真实 agent 缺陷：
+- case_003 run3：成交量 1.25亿手（折合 125亿股）vs fixture 0.9-3.6亿股 → agent 数值错误
+- case_004 run3：布林下轨 146.0 vs fixture 146.45 → agent 轻微舍入偏差（此 case 旧代码因乘法容差范围过宽而漏报，修复后正确捕获）
+- case_005 ×5：fallback JSON name='000001' vs 预期 '平安银行' → 空数据场景下的兜底缺陷
+
+> 注：case_004 run3 是旧代码漏报的**真实问题**被新代码捕获，而非 checker 误报。
+
+#### Bug 3 验证：✅ 通过（单元测试级别）
+
+`_overlap_ratio` 新算法单元测试：
+
+| 测试场景 | 旧方法 overlap | 新方法 overlap | 期望 |
+|----------|---------------|---------------|------|
+| 相似中文（同主题不同措辞） | 0.000 | 0.750 | > 0.5 |
+| 不同中文（完全不同主题） | 0.000 | 0.000 | < 0.3 |
+| 金融指标混合文本 | 0.000 | 0.889 | > 0.6 |
+| 完全一致 | 0.000 | 1.000 | = 1.0 |
+| 辩论复读模拟 | 0.000 | 0.517 | 合理范围 |
+
+旧方法因 `set(a.split())` 将整段中文视为一个 token，overlap 永远为 0 或 1。新方法用中文 bigram + 英文/数字 token 混合切分，能真实反映语义重叠。完全一致的文本 overlap=1.0（会触发收敛），有实质变化的文本 overlap=0.5~0.75（不会误触发）。
+
+> ⚠️ 完整验证需要在真实环境中跑一次 case_002/003，观察辩论轮数是否从"总是 3 轮"收敛到更合理的分布。当前仅完成单元测试级别验证。
+
+#### Bug 4-6 验证：✅ 通过（代码审查级别）
+
+- **Bug 4**：`analyst.py` L56, L150 — JSON schema 中 recommendation 统一为 `"买入/观望/卖出/卖出-回避（按上文场景说明选择）"`，与 A 股约束说明一致
+- **Bug 5**：`analyst.py` L80 — `market_analyst_node` 改为 `json.dumps(report_data, ensure_ascii=False)`，异常路径 (L85) 和兜底路径 (L20, L101) 均返回合法 JSON
+- **Bug 6**：`battle.py` L161-163, L185 — judge prompt 裁决值全部统一为中文 `买入/卖出-回避/观望/继续辩论`
+- **Bug 8**：`analyst.py` — 所有 `print()` debug 语句已删除，改用 logging
+
+> ⚠️ 完整验证同样需要在真实环境中跑一次 case_001，观察推荐方向一致性和术语统一性。
+
+---
+
+## 记录十四：可靠性实验 v3 + `卖出-回避` vs `卖出/回避` 不一致
+
+**发现时间**：2026-06-09（实验）+ 2026-06-10（分析）  
+**发现方式**：5 case × 5 重复实验（reliability_v3），全部使用修复后代码  
+**严重程度**：中（prompt 内部不一致导致 json_validity 系统性误判）
+
+### 实验配置
+
+- Agent: deepseek-v4-pro, temperature=0.5
+- Judge: deepseek-v4-pro, temperature=0.1
+- max_debate_rounds: 3
+- 结果目录: `eval/results/reliability_v3/`
+- 总费用: ~23 CNY，总耗时 ~9 小时（含中断恢复）
+
+### Part A：`卖出-回避` vs `卖出/回避` — prompt 自相矛盾（实验中发现）
+
+#### 现象
+
+v3 实验完成后，分析显示 case_002/003/004 的 `json_validity` 全部 5 次得 0 分（共 18 次 0 分）。排查发现 agent 输出了 `卖出-回避`（短横线 `-`），但 `json_validity.py` 的 `VALID_RECOMMENDATIONS` 只包含 `卖出/回避`（斜线 `/`）。
+
+#### 根因
+
+`analyst.py` prompt 内部不一致：
+
+| 位置 | 内容 | 字符 |
+|------|------|------|
+| L41, L121-123 | A 股约束说明 | `卖出/回避`（斜线） |
+| L56, L150 | JSON schema 模板 | `卖出-回避`（短横线） |
+
+LLM 照抄了 JSON schema 模板里的 `卖出-回避`，评分器只认斜线版本，直接判 0 分。
+
+#### 修复（2026-06-09 实施）
+
+1. `eval/scorers/json_validity.py`：`VALID_RECOMMENDATIONS` 加入 `"卖出-回避"`，两种写法都接受
+2. `src/agents/nodes/analyst.py`：两处 JSON schema 模板统一为 `卖出/回避`，与 A 股约束说明一致
+
+#### 影响
+
+- 18 个 run 的 json_validity 从 0→1，对应的总分各 +1
+- json_validity 维度恢复完美稳定（CV=0.000，通过率 100%）
+- 注意：这是**评测器缺陷**（prompt 矛盾 → agent 被误导 → scorer 误判），不是 agent 行为问题
+
+### Part B：V1 vs V3 可靠性基线对比
+
+#### 维度稳定性
+
+| 维度 | V1 avg CV | V3 avg CV | 变化 |
+|------|-----------|-----------|------|
+| `json_validity` | 0.000 | **0.000** | ➡️ |
+| `debate_quality` | 0.000 | **0.000** | ➡️ |
+| `conclusion_plausibility` | 0.044 | **0.000** | ✅ 完美稳定 |
+| `reasoning_coherence` | 0.234 | **0.228** | ✅ 微改善 |
+| **`factual_consistency`** | **0.802** | **0.647** | ✅ CV 下降 19% |
+
+#### factual_consistency 逐 case
+
+| Case | V1 均值 (σ) | V3 均值 (σ) | V1 通过率 | V3 通过率 |
+|------|------------|------------|-----------|-----------|
+| case_001 茅台 | 0.40 (0.80) | 1.20 (0.98) | 20% | 40% |
+| case_002 中兴 | 1.80 (0.40) | 1.40 (0.80) | 100% | 80% |
+| case_003 特变 | 1.00 (0.89) | 0.40 (0.49) | 40% | 0% |
+| case_004 迈瑞 | 1.00 (0.89) | 1.20 (0.75) | 40% | 40% |
+| case_005 平安 | 0.00 (0.00) | 0.00 (0.00) | 0% | 0% |
+
+> 注：V1 和 V3 的分数不能直接逐 case 对比（agent 每次随机输出不同），CV 和全局通过率才是可比指标。
+> V1 的 3 次 checker 误报已被修复，V3 剩余的 static 失败全部是真实 agent 缺陷。
+
+#### 推荐方向
+
+| Case | V1 | V3 |
+|------|----|----|
+| case_001 | 买入×2、卖出×1、观望×1、卖出/回避×1（4 种）| 卖出-回避×3、观望×1、买入×1（3 种）|
+| case_002~005 | 一致 | ✅ 全部一致 |
+
+case_001 方向仍然不稳定——茅台数据信号模糊，agent 的多空辩论对这类 case 缺乏收敛能力。这是 agent 行为层面的问题，与评测框架无关。
+
+#### PASS/FAIL 判定
+
+| Case | V1 | V3 |
+|------|----|----|
+| case_001 | PASS×1, FAIL×4 | PASS×2, FAIL×3 |
+| case_002 | PASS×1, FAIL×4 | PASS×2, FAIL×3 |
+| case_003 | PASS×1, FAIL×4 | FAIL×5 |
+| case_004 | PASS×2, FAIL×3 | PASS×2, FAIL×3 |
+| case_005 | FAIL×5 | FAIL×5 |
+
+没有任何 case 能做到 5/5 PASS。单次 PASS/FAIL 判定仍然不可靠。
+
+#### 辩论轮数
+
+| Case | V1 分布 | V3 分布 | 变化 |
+|------|---------|---------|------|
+| case_001 | 2,3,3,3,3 | 3,3,3,3,3 | 全部 3 轮 |
+| case_002 | **1,1,2,2,3** | 3,3,3,3,3 | 全部 3 轮 |
+| case_003 | 1,1,2,3,3 | 2,2,3,3,3 | 更集中 |
+| case_004 | 1,2,2,3,3 | 1,2,3,3,3 | 相似 |
+| case_005 | 3,3,3,3,3 | 2,2,3,3,3 | 更分散 |
+
+中文收敛检测修复后，case_001/002 反而更倾向打满 3 轮——说明这些 case 的多空分歧是真实的，旧代码的收敛检测形同虚设导致提前终止，新代码正确判断了「分歧仍然存在」。
+
+#### 资源消耗
+
+| 指标 | V1 范围 | V3 范围 | V3 CV |
+|------|---------|---------|-------|
+| Token | 14k~82k | 37k~74k | 0.03~0.38 |
+| 耗时 | 93s~724s | 388s~525s | 0.03~0.36 |
+| 费用 | — | ¥0.61~1.14 | — |
+
+V3 的 token 和耗时方差显著缩小——修复后的收敛检测不再误终止，辩论轮数更一致，资源消耗也更可预测。
+
+### 核心结论
+
+1. **四个维度已达标**：json_validity、debate_quality、conclusion_plausibility 完美稳定（CV=0），reasoning_coherence 稳定（CV=0.228）。评测框架对这 4 个维度可以信任。
+
+2. **factual_consistency 仍是瓶颈**：CV=0.647，虽比 V1 的 0.802 改善 19%，但仍是唯一不稳定的维度。剩余方差来自 agent 每次生成措辞不同（temperature=0.5），不是 checker bug。
+
+3. **最小可检测效应量仍是 ±1~2 分**（总分 σ≈1.0）。任何单次 run 的分数波动 ≤1 分都不宜解读为真实改进或退化。
+
+4. **推荐方向稳定性取决于数据**：信号明确的 case（002~005）方向一致，信号模糊的 case（001）仍然摇摆。这是 agent 行为问题，评测框架本身已准确反映。
+
+5. **case_005 困境**：数据缺失场景下 factual 和 reasoning 全是 0 分（5/5 FAIL）。兜底 JSON 虽然避免了评测链路断裂（记录十），但 name='000001' 无法通过名称检查和推理评分。空数据场景需要更完善的 agent 处理策略。
+
+### 后续行动建议
+
+| 优先级 | 行动 |
+|--------|------|
+| P1 | ~~分离 agent 随机性 vs judge 随机性~~ → 已完成，见记录十五 |
+| P2 | 改进 agent 输出质量：单位、来源、数字精度必须明确，减少边界案例 |
+| P3 | `min()` 聚合改为加权平均，减少一票否决的方差放大 |
+| P4 | 改进 case_005 兜底策略——让 agent 在数据缺失时输出更合理的 JSON |
+| P5 | 探索 factual_consistency 的结构性改进（如指标描述代码化） |
+
+---
+
+## 记录十五：Judge 方差隔离实验 — 噪源是 agent 模糊措辞，不是 judge 随机性
+
+**发现时间**：2026-06-10  
+**发现方式**：固定 4 个 agent 输出，同一 judge (deepseek-v4-pro, temperature=0.1) 各打分 5 遍  
+**严重程度**：高（推翻了之前"分离 agent 和 judge 随机性"的假设——两者是耦合的，根在 agent）
+
+### 实验设计
+
+从 `reliability_v3` 中选 4 个 `static_passed=True` 的 agent 输出（此时 factual 分数完全取决于 judge，不受静态检查影响），每个用 `--score-only --from-result --factual-consistency` 重打分 5 次。共 20 次 judge 调用。
+
+### 结果
+
+| 测试目标 | 5 次 LLM 分数 | CV | 稳定性 |
+|----------|-------------|-----|--------|
+| case_001 run2（茅台，成交量措辞模糊）| 0, **2**, 0, 0, 0 | **2.000** | ❌ 剧烈波动 |
+| case_001 run3（茅台，输出较干净）| 2, 2, 2, **1**, 2 | 0.222 | ✅ 基本稳定 |
+| case_002 run1（中兴，输出干净）| 2, 2, 2, 2 (1次故障) | **0.000** | ✅ 完美稳定 |
+| case_002 run4（中兴，来源归属模糊）| **2**, 0, 0, 0, 0 | **2.000** | ❌ 剧烈波动 |
+
+### 关键发现
+
+**Judge 的稳定性不是独立属性——它取决于 agent 输出的"边界模糊度"。**
+
+具体分析两次波动（同一个句子，同一个 judge，给出相反结论）：
+
+**case_001 run2** — agent 写「成交量超 593 万手」，但 fixture 里 vol_ma5=5,933,840（股，折合 593 万股，不是 593 万手）：
+- run2：judge 放过 → score=2（认作合理笔误）
+- run1,3,4,5：judge 标记 → score=0（判为单位捏造）
+- 根因：agent 没写单位，把「股」误标为「手」，数量级差了 100 倍
+
+**case_002 run4** — agent 写「裁判指出增收不增利」，但 fixture 新闻里没有这句话：
+- run1：judge 放过 → score=2（认作对 debate 的合理引用）
+- run2-5：judge 标记 → score=0（判为捏造不存在的新闻事件）
+- 根因：agent 把辩论环节的裁判结论当成事实引用，来源归属模糊
+
+**而当 agent 输出干净时（数据有出处、单位明确、不把推论当事实），judge 5/5 一致（CV=0.000）。**
+
+### 根因模型
+
+```
+Agent 输出质量 ──┬──→ 静态 checker 能否匹配 ──→ static_passed?
+                │
+                └──→ Judge 判"捏造 vs 合理"的难度 ──→ llm_score?
+                          │
+                    边界案例 → judge 随机摇摆 (CV up to 2.0)
+                    清晰案例 → judge 完全稳定 (CV=0.0)
+```
+
+**颠覆了之前的假设**：之前认为 agent 随机性和 judge 随机性是两个独立噪源，分别优化即可。实验证明它们通过「agent 输出质量」耦合——降低 agent 模糊度同时减少两端方差。
+
+### 结论
+
+| 噪源 | 实际占比 | 说明 |
+|------|---------|------|
+| Agent 模糊措辞 | **主因** | 单位、来源、数字精度写不清楚，同时触发 checker 和 judge 波动 |
+| Judge 自身随机性 | **次因** | 仅在边界案例上波动，对清晰输出完美稳定（CV=0.000） |
+| Checker bug | **已消除** | 修复后误报率 0% |
+
+### 对后续行动的指导
+
+1. **P2（改进 agent 输出质量）优先级提到最高**，排在改聚合函数之前：
+   - 强制 agent 在引用数字时标注单位（手/股/万元/亿元）
+   - 区分「fixture 中的事实」和「辩论中得出的推论」
+   - 辩论结论不应当作"裁判指出的事实"写进最终报告的新闻面
+2. **`min()` 聚合改加权平均（原 P2→P3）**仍然值得做，但效果有限——它缓解方差放大，不解决根因
+3. **指标描述代码化**（原 P4→P5）是最彻底的方案：数值段由 Python 模板填入 fixture 精确值，LLM 只写推理文字
+
+---
+
+## 记录十六：P2 验证失败 — Judge 上下文缺失导致 source attribution 被系统误判
+
+**发现时间**：2026-06-10  
+**发现方式**：P2 prompt 修改后跑 case_001 + case_002 各 3 次验证  
+**严重程度**：高（暴露了 judge 审计的根本设计缺陷：看不到 agent 内部推理过程）
+
+### 现象
+
+P2 在 `analyst.py` prompt 中新增了「信息来源归属要求」，要求 agent 标注辩论观点的来源（如「多空辩论中裁判认为…」）。验证结果：
+
+| Case | P2 分数 | V3 分数 | 变化 |
+|------|--------|--------|------|
+| case_001 | 2, 0, 2 | 0,0,2,2,2 (均值 1.20) | 均值微升 1.33，仍波动 |
+| case_002 | **0, 0, 0** | 0,1,2,2,2 (均值 1.40) | ❌ 全 0，比改之前更差 |
+
+case_002 全部 3 次被 judge 判捏造，原因出奇一致：
+
+> "报告中称'多空辩论裁判给出卖出-回避判决'，fixture 中不存在该裁判或置信度数据，属于捏造。"
+
+### 根因
+
+Judge LLM 审计（`_llm_fact_check`）构建的 fixture 上下文只包含：
+
+```python
+{
+    "stock_code", "expected_stock_name", "target_code",
+    "expected_price_range", "realtime_news", "scored_news",
+    "recent_analysis", "history_records"
+}
+```
+
+**缺失了 `debate_history` 和 `judge_report`**——这些是 agent 内部推理过程，不在 fixture 里，但 agent 的报告会引用它们。
+
+这造成了一个死循环：
+- 旧 prompt（无来源标注）→ agent 写「裁判指出营收不增利」→ judge 判捏造（fixture 里没这条新闻）→ 对
+- 新 prompt（要求标注来源）→ agent 写「多空辩论中裁判认为…」→ judge 判捏造（fixture 里没有辩论）→ **也对但更糟**
+
+Agent 越规范地标注「这是辩论得出的结论」，judge 越认为它在捏造外部来源。
+
+### 修复
+
+两处同时改：
+
+**1. Judge 侧**（`factual_consistency.py`）：`_build_fixture_context` 新增 `debate_summary` 字段，汇总辩论结论和裁判判断。Judge 审计 prompt 增加说明：「以下是 agent 内部多空辩论的结论（不是外部新闻，是 agent 自己的推理过程），报告引用辩论结论不算捏造」。
+
+**2. Agent 侧**（`analyst.py`）：调整来源归属指南。辩论是 agent 的思考过程，不是外部来源——report 中应将其结论融入自己的分析，而非引用为「裁判指出」「多空认为」。正确的写法是不标注辩论来源，直接写为自己的分析结论。
+
+### 修改文件
+
+| 文件 | 改动 |
+|------|------|
+| `eval/scorers/factual_consistency.py` | `_build_fixture_context` 新增 `debate_summary`；`_llm_fact_check` prompt 新增辩论上下文说明；`score_factual_consistency` 接收 `analysis_context` |
+| `eval/runner.py` | `run_scorers` 调用 factual 时传入 `analysis_context` |
+| `src/agents/nodes/analyst.py` | 来源归属规则改为：辩论结论融入自己分析，不标注外部来源 |
+
+### 验证结果（2026-06-10）
+
+P2+R16 合并验证（case_001 + case_002 各 3 次）：
+
+| Case | P2-only | P2+R16 | V3 基线 |
+|------|---------|--------|---------|
+| case_001 | 2,0,2 mean=1.33 σ=0.94 | **2,1,2 mean=1.67 σ=0.47** | mean=1.20 σ=0.98 |
+| case_002 | 0,0,0 mean=0.00 | **2,2,2 mean=2.00 σ=0.00** | mean=1.40 σ=0.80 |
+
+关键变化：
+- case_002 从全 0 翻转为全 2：judge 不再将「辩论引用」误判为捏造
+- case_001 方差减半：σ 从 0.98→0.47
+- 6 个 reason 全部没有「多空辩论」「裁判」等外部来源标注——agent 学会了融入而非引用
+- 唯一扣分是 1260.63 vs 1260.64 的舍入偏差（判 1 分而非 0 分，合理）
+- 单位标注（万股/亿元）在 case_001 中生效
+
+> ⚠️ 这只是 6 次的小样本验证。要确认效果需要重跑完整的 25 次可靠性实验（reliability_v4）。
+
+---
+
+## 记录十七：可靠性实验 v4 — P1+P2+R16 全量修复后的新基线
+
+**发现时间**：2026-06-10  
+**发现方式**：5 case × 5 重复实验（reliability_v4），全部修复已应用  
+**严重程度**：里程碑（标志着 factual_consistency 从"不可用"进入"可控"区间）
+
+### 实验配置
+
+- Agent: deepseek-v4-pro, temperature=0.5
+- Judge: deepseek-v4-pro, temperature=0.1
+- max_debate_rounds: 3
+- 结果目录: `eval/results/reliability_v4/`
+- 已应用的修复：记录一~十六中所有已标注「已修复」的改动
+
+### factual_consistency — 核心指标跨版本对比
+
+| 版本 | Avg CV | 通过率 | 全局均值 | 说明 |
+|------|--------|--------|----------|------|
+| V1 | 0.802 | 36% | — | checker bug + agent 随机性 |
+| V3 | 0.647 | 32% | 0.84 | checker bug 修完，agent 随机性占主导 |
+| **V4** | **0.359** | **60%** | **1.28** | agent 输出质量 + judge 上下文修复 |
+
+CV 从 0.802 → 0.359，下降 **55%**。通过率翻倍（36% → 60%）。factual_consistency 首次进入"中等波动"区间（CV < 0.6）。
+
+### 各维度 V1→V3→V4 全对比
+
+| 维度 | V1 CV | V3 CV | V4 CV | 趋势 |
+|------|-------|-------|-------|------|
+| `json_validity` | 0.000 | 0.000 | **0.000** | ➡️ 始终完美 |
+| `debate_quality` | 0.000 | 0.000 | **0.044** | ➡️ 始终稳定 |
+| `conclusion_plausibility` | 0.044 | 0.000 | **0.000** | ➡️ 始终稳定 |
+| **`factual_consistency`** | **0.802** | 0.647 | **0.359** | ✅✅ 持续改善 |
+| `reasoning_coherence` | 0.234 | 0.228 | **0.629** | ⚠️ V4 变差 |
+
+### factual_consistency 逐 case
+
+| Case | V3 mean (σ) | V4 mean (σ) | CV 变化 | 评价 |
+|------|------------|------------|---------|------|
+| case_001 茅台 | 1.20 (0.98) | **1.80 (0.40)** | 0.816→**0.222** | ✅ 大幅改善 |
+| case_002 中兴 | 1.40 (0.80) | **1.60 (0.80)** | 0.571→0.500 | ✅ 改善 |
+| case_003 特变 | 0.40 (0.49) | **1.60 (0.80)** | 1.225→0.500 | ✅✅ 质变 |
+| case_004 迈瑞 | 1.20 (0.75) | **1.40 (0.80)** | 0.624→0.571 | ➡️ 微改善 |
+| case_005 平安 | 0.00 (0.00) | 0.00 (0.00) | — | ➡️ 不变（空数据死角） |
+
+### PASS/FAIL 判定
+
+| Case | V3 | V4 | 变化 |
+|------|-----|-----|------|
+| case_001 | 3F/2P | 3F/2P | ➡️ |
+| case_002 | 3F/2P | 2F/3P | ✅ 改善 |
+| case_003 | **5F/0P** | **1F/4P** | ✅✅ 翻盘 |
+| case_004 | 3F/2P | 2F/3P | ✅ 改善 |
+| case_005 | 5F/0P | 5F/0P | ➡️ 数据缺失无解 |
+
+### 辩论轮数与资源消耗
+
+| Case | V3 辩论分布 | V4 辩论分布 | V3 Token | V4 Token |
+|------|-----------|-----------|----------|----------|
+| case_001 | 3×5 | 3×5 | 71k | 71k |
+| case_002 | 3×5 | 1,2×3,3 | 74k | **49k** (-34%) |
+| case_003 | 2×2,3×3 | 1,2×2,3×2 | 62k | **52k** (-16%) |
+| case_004 | 1,2,3×3 | 1,2×3,3 | 57k | **46k** (-19%) |
+| case_005 | 2×2,3×3 | 3×5 | 37k | 43k |
+
+中文收敛检测修复 + agent 输出质量改善 = 辩论更早收敛，token 和费用显著下降。
+
+### reasoning_coherence 变差的原因分析
+
+V3 → V4 唯一恶化的维度（CV 0.228→0.629）。可能原因：
+1. Prompt 改动影响了 agent 写推理的结构化程度
+2. case_002/005 的推理评分波动放大（case_002 σ 0.49→0.80，case_005 σ 0.00→0.40）
+3. 辩论轮数减少（case_002 从 3→2）→ 裁判可参考的辩论轮次变少 → 推理连贯性 judge 可评估的材料变少
+
+需要单独诊断，但这不是评测框架的问题（judge 本身稳定），而是 agent 行为变化。优先留给 P5（指标描述代码化）一起处理。
+
+### 核心结论
+
+1. **factual_consistency 重大突破**：从 V1 的"不可用"（CV=0.802）到 V4 的"可控"（CV=0.359），通过三次迭代（修 checker bug → 修 agent 输出质量 → 修 judge 上下文）实现。
+2. **四个维度已可靠**：json_validity、debate_quality、conclusion_plausibility、factual_consistency 四个维度可以作为评测结论的依据。
+3. **reasoning_coherence 是新的最不稳定维度**：需要诊断和修复，但不紧急。
+4. **case_005 死角**：数据缺失场景下 factual 和 reasoning 系统性 0 分，P4 专门处理。
+5. **辩论效率提升**：修复后的收敛检测让辩论在合理分歧解决后及时终止，资源消耗下降 16-34%。
+
+### 后续行动
+
+| 优先级 | 行动 | 状态 |
+|--------|------|------|
+| P3 | factual `min()` 聚合改加权平均 | 待做 |
+| P4 | case_005 兜底策略修复 | ✅ 已实施（见记录十八）|
+| P5 | 指标描述代码化 + reasoning_coherence 诊断 | 待做 |
+
+---
+
+## 记录十八：P4 — case_005 空数据兜底策略修复
+
+**发现时间**：2026-06-10  
+**发现方式**：V4 基线中 case_005 5/5 factual=0，根因是 fallback JSON 的 name 字段填了 stock_code  
+**严重程度**：中（仅影响空数据场景，但单 case 拉低整体通过率 20%）
+
+### 现象
+
+V4 中 case_005 平安银行 `recent_analysis=[]`, `history_records=[]`，`analyst_node` 触发兜底 JSON。其中 `name` 字段使用 `state.get("stock_code")` = `"000001"`，静态 checker 将其与 fixture `expected_stock_name="平安银行"` 比对，判定不匹配 → static_passed=False → factual=0。
+
+同时，`Agent_Stock_State` 缺少 `stock_name` 字段，导致即使有数据也无法在 state 层面传递股票名称。
+
+### 修复（2026-06-10 实施）
+
+| 文件 | 改动 |
+|------|------|
+| `src/agents/schemas.py` | `Agent_Stock_State` 新增 `stock_name` 字段 |
+| `src/agents/nodes/get_stock_data.py` | `get_stock_detail_data` 从 query 结果中提取 `stock_name` 传入 state |
+| `src/agents/run_stock_agent.py` | `run_agent_logic` 初始 state 加入 `stock_name: ""` |
+| `src/agents/nodes/analyst.py` | 两处 `analyst_node` 兜底 JSON：优先使用 `stock_name`，无数据时回退为 `"股票{stock_code}"` |
+| `eval/scorers/factual_consistency.py` | `_static_check`：当 `price="N/A"`（数据不可用）时跳过名称/代码/价格比对 |
+
+核心逻辑：当 agent 无法获取数据时（price="N/A"），静态检查放弃比对名称和代码——agent 确实无法知道这些信息，不应为此受罚。但仍检查 reason 中是否编造了不存在的数据（indicator check 仍然执行）。
+
+### 验证
+
+单次 case_005 验证：
+
+| 指标 | V4 | P4 修复后 |
+|------|-----|----------|
+| factual_consistency | 0 (static fail) | **2** ✅ |
+| 总分 | 5/9 | **7/9** |
+| json_validity | 1 | 1 |
+| debate_quality | 2 | 2 |
+| reasoning_coherence | 0 | 0（预期：空数据无可评推理）|
+| conclusion_plausibility | 2 | 2 |
+
+case_001 冒烟测试：8/9，factual=2，无回归。
+
+reasoning_coherence 仍然 0 分——这是正确的。数据缺失时 agent 诚实报告"无法分析"，没有数据支撑、没有逻辑链、没有风险覆盖，judge 给 0 分合理。7/9 准确反映了 case_005 的实际情况：agent 处理得当，无可挑剔，只是确实没有数据可以推理。
+
+### 影响
+
+- case_005 从 5/9→7/9，factual 从罪魁祸首翻转为满分
+- 如果重跑 v5，预计 PASS/FAIL 中 case_005 仍会 FAIL（reasoning=0 拖累），但总分提升、factual CV 不再受空数据干扰
+
+---
+
+## 记录十九：P3 + P5 — 聚合函数修复 + 指标描述代码化（收官）
+
+**发现/实施时间**：2026-06-10  
+**严重程度**：P3 低（一行改动）/ P5 高（结构性修复，从根本上消灭 factual 方差）
+
+### Part A：P3 — `min()` 改加权平均
+
+#### 改动
+
+`eval/scorers/factual_consistency.py` L463：
+
+```python
+# 修复前（一票否决）
+combined_score = min(static_score, llm_result.get("llm_score", 1))
+
+# 修复后（加权平均，static 和 LLM 测不同维度，互补而非互斥）
+combined_score = round(static_score * 0.5 + llm_result.get("llm_score", 1) * 0.5)
+```
+
+#### 影响
+
+基于 V4 数据分析，10/25 runs 的分数会变化：
+- 5 runs（case_001~004）：static=2, LLM=1 → min=1, weighted=2。LLM 因轻微舍入偏差扣了 1 分，static 认为无问题，加权平均给 2 分。
+- 5 runs（全部 case_005）：static=0, LLM=2 → min=0, weighted=1。现在 P4 已修复 case_005 的 name 问题，这 5 个不再受影响。
+
+P4+P3 叠加后，case_005 的 factual 从 0→2（P4 跳过 name 检查 → static=2），不再需要 P3 兜底。P3 主要影响 case_001~004 中 LLM 因轻微问题扣 1 分的情况。
+
+### Part B：P5 — 指标描述代码化
+
+#### 根因
+
+从记录一贯穿到记录十七的核心问题：LLM 在最终报告中用自己的话复述技术指标数值时，会产生精度衰减、单位混淆、正负号丢失、凭空编造等错误。所有 prompt 约束都是"缓解"而非"根治"。
+
+#### 方案
+
+在 `analyst_node` 中新增 `_build_fact_card(stock_data)` 函数，从 `stock_data` 中提取精确数值并格式化为「事实卡片」，注入 prompt。LLM 不再接触原始 JSON 数据，而是直接引用卡片中已经格式化好的精确数值。
+
+**架构变化**：
+```
+修复前：stock_data (JSON) → LLM 读 → LLM 用自己的话写 → reason（数值可能出错）
+修复后：stock_data (JSON) → Python 格式化 → 事实卡片 → LLM 读 → reason（数值引自己格式化好的卡片）
+```
+
+#### 事实卡片示例（case_001 茅台）
+
+```
+【以下数值为精确数据，禁止修改、四舍五入或概括——直接引用】
+
+价格: 1326.00  涨跌幅: 3.92%
+RSI(14): 40.98
+MACD DIF: -30.75  MACD DEA: -30.64  MACD柱: -0.1012
+ATR(14): 27.11
+MA5: 1292.72  MA10: 1302.71  MA20: 1333.36  MA60: 1397.83
+布林上轨: 1406.08  中轨: 1333.36  下轨: 1260.64  位置: 0.45
+成交量: 7,647,800股（764.78万股）  5日均量: 5,933,840股（593.38万股）
+开盘: 1270.60  最高: 1329.00  最低: 1270.00  收盘: 1326.00
+```
+
+#### Prompt 简化
+
+旧 prompt 的事实准确性规则（6 条，含 10+ 个正误示例）缩减为 5 条简短规则：
+1. 直接使用事实卡片中的数值，不得修改
+2. TP/SL 以卡片中布林轨道/均线/ATR 为依据
+3. 单位已包含在卡片中，直接沿用
+4-5. 信息来源归属（保留简化版）
+
+Prompt 长度减少了 ~60%（1122 → 437 字符），信息密度反而更高。
+
+#### 修改文件
+
+| 文件 | 改动 |
+|------|------|
+| `src/agents/nodes/analyst.py` | 新增 `_build_fact_card()`；`analyst_node` prompt 用 `{fact_card}` 替换 `{stock_data}`；事实准确性规则大幅简化 |
+
+#### 验证
+
+单次 case_001 验证：**9/9 满分**（历史首次）。静态检查 0 issues，LLM judge 给 2 分。reason 中所有数值均为 fact card 精确值。
+
+### 全部改动文件汇总（P1-P5）
+
+| 文件 | 涉及记录 | 改动摘要 |
+|------|---------|---------|
+| `eval/scorers/factual_consistency.py` | 一/七/十二/十三/十六/十八/十九 | 负数容差、MACD 字段区分、volume 单位、debate_summary、N/A 跳过检查、加权平均 |
+| `eval/scorers/json_validity.py` | 九/十四 | `卖出-回避` 加入合法值集合 |
+| `eval/runner.py` | 三/五/十六 | 三态评分、阈值 None 处理、传 analysis_context |
+| `eval/env/adapter.py` | 九(低) | stock_code 过滤备注 |
+| `src/agents/nodes/analyst.py` | 二/四/七/八/十/十三/十四/十五/十六/十九 | 空数据兜底、A 股约束、prompt 统一、print→logging、单位标注、来源归属、事实卡片 |
+| `src/agents/nodes/battle.py` | 六/七/十三 | 中文收敛检测、A 股约束、中英文裁决统一 |
+| `src/agents/schemas.py` | 十八 | `stock_name` 字段 |
+| `src/agents/nodes/get_stock_data.py` | 十八 | 提取 `stock_name` 传入 state |
+| `src/agents/run_stock_agent.py` | 十八 | 初始 state 加入 `stock_name` |

@@ -43,15 +43,17 @@ def score_debate_quality(
     """
     if not debate_history:
         return {
-            "passed": False,
-            "value": 0,
-            "details": {"error": "无辩论历史记录，无法评分"},
+            "status": "skipped",
+            "passed": None,
+            "value": None,
+            "details": {"error": "无辩论历史记录，无可评对象"},
         }
 
     if not llm:
         return {
-            "passed": False,
-            "value": 0,
+            "status": "error",
+            "passed": None,
+            "value": None,
             "details": {"error": "Judge LLM 未初始化，无法评分"},
         }
 
@@ -117,14 +119,20 @@ def score_debate_quality(
         resp = llm.invoke(prompt)
         result = parse_llm_json(resp)
 
-        sub_score = int(result.get("substance_score", 1))
-        reb_score = int(result.get("rebuttal_score", 1))
-        judge_score = int(result.get("judge_score", 1))
+        # judge 必须返回三个子分；缺字段视为 judge 输出异常（不可信）→ error
+        for key in ("substance_score", "rebuttal_score", "judge_score"):
+            if key not in result:
+                raise ValueError(f"judge 输出缺少必需字段 '{key}'")
+
+        sub_score = int(result["substance_score"])
+        reb_score = int(result["rebuttal_score"])
+        judge_score = int(result["judge_score"])
 
         # 取均值而非 min()，避免一个子维度过低就一票否决整个维度
         combined = round((sub_score + reb_score + judge_score) / 3)
 
         return {
+            "status": "scored",
             "passed": combined >= 1,
             "value": combined,
             "details": {
@@ -143,7 +151,8 @@ def score_debate_quality(
         }
     except Exception as e:
         return {
-            "passed": False,
-            "value": 0,
+            "status": "error",
+            "passed": None,
+            "value": None,
             "details": {"error": f"辩论质量评分 LLM 调用失败: {e}", "debate_rounds": len(debate_history)},
         }

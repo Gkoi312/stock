@@ -23,15 +23,17 @@ def score_reasoning_coherence(
     """
     if report_json is None:
         return {
-            "passed": False,
-            "value": 0,
-            "details": {"error": "report_json 为 None"},
+            "status": "skipped",
+            "passed": None,
+            "value": None,
+            "details": {"error": "report_json 为 None，无可评对象"},
         }
 
     if not llm:
         return {
-            "passed": False,
-            "value": 0,
+            "status": "error",
+            "passed": None,
+            "value": None,
             "details": {"error": "Judge LLM 未初始化，无法评分"},
         }
 
@@ -88,14 +90,20 @@ def score_reasoning_coherence(
         resp = llm.invoke(prompt)
         result = parse_llm_json(resp)
 
-        data_score = int(result.get("data_support_score", 1))
-        logic_score = int(result.get("logic_chain_score", 1))
-        risk_score = int(result.get("risk_coverage_score", 1))
+        # judge 必须返回三个子分；缺字段视为 judge 输出异常（不可信）→ error
+        for key in ("data_support_score", "logic_chain_score", "risk_coverage_score"):
+            if key not in result:
+                raise ValueError(f"judge 输出缺少必需字段 '{key}'")
+
+        data_score = int(result["data_support_score"])
+        logic_score = int(result["logic_chain_score"])
+        risk_score = int(result["risk_coverage_score"])
 
         # 取均值而非 min()，避免一个子维度过低就一票否决整个维度
         combined = round((data_score + logic_score + risk_score) / 3)
 
         return {
+            "status": "scored",
             "passed": combined >= 1,
             "value": combined,
             "details": {
@@ -111,7 +119,8 @@ def score_reasoning_coherence(
         }
     except Exception as e:
         return {
-            "passed": False,
-            "value": 0,
+            "status": "error",
+            "passed": None,
+            "value": None,
             "details": {"error": f"推理连贯性评分 LLM 调用失败: {e}"},
         }

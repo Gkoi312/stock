@@ -17,6 +17,7 @@ class AgentState(TypedDict):
 class Agent_Stock_State(TypedDict):
     """个股的 AI 深度分析状态"""
     stock_code :str                 # 股票代码
+    stock_name :str                 # 股票名称（从数据库/数据中提取，数据缺失时可为空字符串）
     target_code: str                # 股票所属行业板块
     stock_data: List[Dict]          # 获取到的详细量价数据
     history_records: List[Dict]     # 历史数据

@@ -101,6 +101,7 @@ async def run_agent_logic(stock_code: str, emit_callback=None, model: str = None
     llm_instance = get_llm_by_provider(model) if model else None
     inputs = {
         "stock_code": stock_code,
+        "stock_name": "",
         "target_code": "",
         "stock_data": [],
         "history_records": [],

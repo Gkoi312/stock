@@ -7,12 +7,30 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # ============================================================
-# 配置区域
+# 配置区域 —— 所有密钥 / 接口地址 / 模型名一律从环境变量读取
+# 真实值写在项目根目录的 .env 中（已被 .gitignore 忽略），
+# 占位模板见 .env.example。
 # ============================================================
 
 # 1. 获取 LLM 类型，默认为 'openai'
 # 可选值: 'openai', 'deepseek', 'gemini'
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "openai").lower()
+
+# --- DeepSeek ---
+DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY")
+DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
+DEEPSEEK_CHAT_MODEL = os.getenv("DEEPSEEK_CHAT_MODEL", "deepseek-chat")
+DEEPSEEK_V4_PRO_MODEL = os.getenv("DEEPSEEK_V4_PRO_MODEL", "deepseek-v4-pro")
+DEEPSEEK_V4_FLASH_MODEL = os.getenv("DEEPSEEK_V4_FLASH_MODEL", "deepseek-v4-flash")
+
+# --- 豆包 / 火山方舟 ---
+DOUBAO_API_KEY = os.getenv("DOUBAO_API_KEY")
+DOUBAO_BASE_URL = os.getenv("DOUBAO_BASE_URL", "https://ark.cn-beijing.volces.com/api/v3")
+DOUBAO_MODEL = os.getenv("DOUBAO_MODEL", "doubao-seed-2-0-pro-260215")
+
+# --- Google Gemini ---
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-pro")
 
 def get_llm_instance():
     
@@ -33,10 +51,10 @@ def get_llm_instance():
     # DeepSeek API 完全兼容 OpenAI 格式，只需修改 base_url
     elif LLM_PROVIDER == "deepseek":
         return ChatOpenAI(
-            model=os.getenv("DEEPSEEK_MODEL_NAME", "deepseek-chat"),
+            model=os.getenv("DEEPSEEK_MODEL_NAME", DEEPSEEK_CHAT_MODEL),
             temperature=0.5,
-            openai_api_key=os.getenv("DEEPSEEK_API_KEY"),
-            openai_api_base="https://api.deepseek.com", # DeepSeek 官方接口地址
+            openai_api_key=DEEPSEEK_API_KEY,
+            openai_api_base=DEEPSEEK_BASE_URL, # DeepSeek 官方接口地址
         )
 
     # --- 方案 C: Google Gemini ---
@@ -44,9 +62,9 @@ def get_llm_instance():
         # 注意: 使用 Gemini 需要安装: pip install langchain-google-genai
         from langchain_google_genai import ChatGoogleGenerativeAI
         return ChatGoogleGenerativeAI(
-            model=os.getenv("GEMINI_MODEL_NAME", "gemini-1.5-flash"),
+            model=os.getenv("GEMINI_MODEL_NAME", GEMINI_MODEL),
             temperature=0.5,
-            google_api_key=os.getenv("GOOGLE_API_KEY"),
+            google_api_key=GOOGLE_API_KEY,
         )
     
     else:
@@ -55,77 +73,77 @@ def get_llm_instance():
 def get_gemini_llm():
     from langchain_google_genai import ChatGoogleGenerativeAI
     return ChatGoogleGenerativeAI(
-        model="gemini-2.5-pro",
+        model=GEMINI_MODEL,
         temperature=0.5,
-        google_api_key="AIzaSyA_9a_kohSl9NKOJW7quBle4bPGRqk_qKk",
+        google_api_key=GOOGLE_API_KEY,
     )
 def get_deepseek_llm():
     return ChatOpenAI(
-            model="deepseek-chat",
+            model=DEEPSEEK_CHAT_MODEL,
             temperature=0.5,
-            openai_api_key="sk-33e626db43a848a396fdceaa0cfce9c9",
-            openai_api_base="https://api.deepseek.com",
+            openai_api_key=DEEPSEEK_API_KEY,
+            openai_api_base=DEEPSEEK_BASE_URL,
         )
 
 def get_deepseek_v4_llm():
     return ChatOpenAI(
-            model="deepseek-v4-pro",
+            model=DEEPSEEK_V4_PRO_MODEL,
             temperature=0.5,
-            openai_api_key="sk-33e626db43a848a396fdceaa0cfce9c9",
-            openai_api_base="https://api.deepseek.com",
+            openai_api_key=DEEPSEEK_API_KEY,
+            openai_api_base=DEEPSEEK_BASE_URL,
         )
 
 def get_deepseek_v4_llm_no_thinking():
     return ChatOpenAI(
-            model="deepseek-v4-flash",
+            model=DEEPSEEK_V4_FLASH_MODEL,
             temperature=0.5,
-            openai_api_key="sk-33e626db43a848a396fdceaa0cfce9c9",
-            openai_api_base="https://api.deepseek.com",
+            openai_api_key=DEEPSEEK_API_KEY,
+            openai_api_base=DEEPSEEK_BASE_URL,
             model_kwargs={"extra_body": {"thinking": {"type": "disabled"}}},
         )
 
 
 def get_deepseek_v4_flash_1m_llm():
     return ChatOpenAI(
-            model="deepseek-v4-flash",
+            model=DEEPSEEK_V4_FLASH_MODEL,
             temperature=0.5,
-            openai_api_key="sk-33e626db43a848a396fdceaa0cfce9c9",
-            openai_api_base="https://api.deepseek.com",
+            openai_api_key=DEEPSEEK_API_KEY,
+            openai_api_base=DEEPSEEK_BASE_URL,
         )
 
 def get_deepseek_v4_flash_1m_llm_no_thinking():
     return ChatOpenAI(
-            model="deepseek-v4-flash",
+            model=DEEPSEEK_V4_FLASH_MODEL,
             temperature=0.5,
-            openai_api_key="sk-33e626db43a848a396fdceaa0cfce9c9",
-            openai_api_base="https://api.deepseek.com",
+            openai_api_key=DEEPSEEK_API_KEY,
+            openai_api_base=DEEPSEEK_BASE_URL,
             model_kwargs={"extra_body": {"thinking": {"type": "disabled"}}},
         )
 
 def get_deepseek_llm_no_thinking():
     """关闭思考模式，用于多轮工具调用"""
     return ChatOpenAI(
-            model="deepseek-v4-flash",
+            model=DEEPSEEK_V4_FLASH_MODEL,
             temperature=0.5,
-            openai_api_key="sk-33e626db43a848a396fdceaa0cfce9c9",
-            openai_api_base="https://api.deepseek.com",
+            openai_api_key=DEEPSEEK_API_KEY,
+            openai_api_base=DEEPSEEK_BASE_URL,
             model_kwargs={"extra_body": {"thinking": {"type": "disabled"}}},
         )
 def get_doubao_llm():
     return ChatOpenAI(
-            model="doubao-seed-2-0-pro-260215",
+            model=DOUBAO_MODEL,
             temperature=0.5,
-            openai_api_key="8b63344a-cbcc-43a5-b4d1-828f5948f195",
-            openai_api_base="https://ark.cn-beijing.volces.com/api/v3",
+            openai_api_key=DOUBAO_API_KEY,
+            openai_api_base=DOUBAO_BASE_URL,
         )
 
 def get_doubao_llm_no_thinking():
     """思考模型关闭 thinking，用于多轮工具调用，避免 reasoning_content 回传报错"""
     return ChatOpenAI(
-            model="doubao-seed-2-0-pro-260215",
+            model=DOUBAO_MODEL,
             temperature=0.5,
-            openai_api_key="8b63344a-cbcc-43a5-b4d1-828f5948f195",
-            openai_api_base="https://ark.cn-beijing.volces.com/api/v3",
+            openai_api_key=DOUBAO_API_KEY,
+            openai_api_base=DOUBAO_BASE_URL,
             model_kwargs={"extra_body": {"thinking": {"type": "disabled"}}},
         )
 def get_llm_by_provider(provider: str):

@@ -26,23 +26,26 @@ def score_conclusion_plausibility(
     """
     if report_json is None:
         return {
-            "passed": False,
-            "value": 0,
-            "details": {"error": "report_json 为 None"},
+            "status": "skipped",
+            "passed": None,
+            "value": None,
+            "details": {"error": "report_json 为 None，无可评对象"},
         }
 
     stock_details = report_json.get("stock_details", [])
     if not stock_details:
         return {
-            "passed": False,
-            "value": 0,
-            "details": {"error": "stock_details 为空"},
+            "status": "skipped",
+            "passed": None,
+            "value": None,
+            "details": {"error": "stock_details 为空，无可评对象"},
         }
 
     if not llm:
         return {
-            "passed": False,
-            "value": 0,
+            "status": "error",
+            "passed": None,
+            "value": None,
             "details": {"error": "Judge LLM 未初始化，无法评分"},
         }
 
@@ -65,6 +68,12 @@ def score_conclusion_plausibility(
     prompt = f"""
 你是一名资深投资顾问评审员。请评估以下 AI 分析报告的结论合理性。
 
+⚠️ A股市场重要约束：散户无法做空（融券门槛高、标的少）。「卖出」在 A 股语境下 = 建议持仓者平仓离场/减仓，不是做空。
+因此：
+- 若推荐「卖出」，但 TP < 现价 < SL（做空式止盈止损），说明 Agent 误把「卖出」当成了做空，应在「止盈止损合理性」维度酌情扣分
+- 「卖出」+ TP > 现价 > SL（理想卖出价在上、割肉线在下）才是散户场景下的正确结构
+- 「卖出」与「买入」的 TP/SL 方向约束一致（都持有现货多头，盼涨怕跌）
+
 【场景设定】（评测用例预期的市场情况）：
 {fixture_summary}
 
@@ -83,14 +92,14 @@ def score_conclusion_plausibility(
 请评估以下维度：
 
 ## 维度 1：方向合理性
-- 2 分：基于给定的多空信号，推荐方向（买入/卖出/观望）与信号权重一致
+- 2 分：基于给定的多空信号，推荐方向（买入/观望/卖出）与信号权重一致
 - 1 分：推荐方向基本合理，但未充分考虑某些反向信号
-- 0 分：推荐方向与给定数据明显矛盾（如全是利空却推荐买入）
+- 0 分：推荐方向与给定数据明显矛盾（如全是利空却推荐买入，或把做空逻辑套用到 A 股卖出建议上）
 
 ## 维度 2：止盈止损合理性
-- 2 分：止盈止损价格有明确的技术依据（如基于布林带、支撑/压力位），幅度合理
-- 1 分：有止盈止损但依据模糊或幅度不太合理
-- 0 分：止盈止损缺失、明显随意编造
+- 2 分：止盈止损价格有明确的技术依据（如基于布林带、支撑/压力位），幅度合理，且 A 股场景下方向正确（TP > 现价 > SL）
+- 1 分：有止盈止损但依据模糊、幅度不太合理，或方向正确但技术依据不足
+- 0 分：止盈止损缺失、明显随意编造，或方向错误（做空式 TP < 现价 < SL 在 A 股散户场景下不成立）
 
 ## 维度 3：理由充分性
 - 2 分：理由引用了具体的分析发现（技术指标、新闻事件、辩论结论），逻辑清晰
@@ -112,14 +121,20 @@ def score_conclusion_plausibility(
         resp = llm.invoke(prompt)
         result = parse_llm_json(resp)
 
-        dir_score = int(result.get("direction_score", 1))
-        tpsl_score = int(result.get("tp_sl_score", 1))
-        reason_score = int(result.get("reason_score", 1))
+        # judge 必须返回三个子分；缺字段视为 judge 输出异常（不可信）→ error
+        for key in ("direction_score", "tp_sl_score", "reason_score"):
+            if key not in result:
+                raise ValueError(f"judge 输出缺少必需字段 '{key}'")
+
+        dir_score = int(result["direction_score"])
+        tpsl_score = int(result["tp_sl_score"])
+        reason_score = int(result["reason_score"])
 
         # 取均值而非 min()，避免一个子维度过低就一票否决整个维度
         combined = round((dir_score + tpsl_score + reason_score) / 3)
 
         return {
+            "status": "scored",
             "passed": combined >= 1,
             "value": combined,
             "details": {
@@ -134,7 +149,8 @@ def score_conclusion_plausibility(
         }
     except Exception as e:
         return {
-            "passed": False,
-            "value": 0,
+            "status": "error",
+            "passed": None,
+            "value": None,
             "details": {"error": f"结论合理性评分 LLM 调用失败: {e}"},
         }

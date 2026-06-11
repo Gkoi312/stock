@@ -1,19 +1,37 @@
-from ..schemas import AgentState
 from ..schemas import Agent_Stock_State
 from ..agent_config import llm as default_llm
 import logging
 import json
+import re
 
 logger = logging.getLogger(__name__)
 
 
 def _overlap_ratio(a: str, b: str) -> float:
-    """计算两段文本的词重叠率，用于检测观点是否收敛"""
-    words_a = set(a.split())
-    words_b = set(b.split())
-    if not words_a or not words_b:
+    """计算两段文本的语义重叠率，用于检测观点是否收敛。
+    中文按字符 2-gram 切分，英文/数字/指标按 token 切分，
+    两者混合使用以覆盖中英混杂的金融分析文本。"""
+    if not a or not b:
         return 0.0
-    return len(words_a & words_b) / min(len(words_a), len(words_b))
+
+    def tokenize(text: str) -> set:
+        tokens = set()
+        # 1. 英文/数字/指标 token（如 "RSI=42"、"MACD"、"MA20"、"DIF=-30.75"）
+        for m in re.finditer(r'[A-Za-z0-9.\-+/%=]+', text):
+            token = m.group().strip('.-+/%=')
+            if len(token) >= 2:
+                tokens.add(token.lower())
+        # 2. 中文按字符 bigram 切分（无空格分词，2-gram 是中文语义的最小载体）
+        chinese_only = re.sub(r'[^一-鿿]', '', text)
+        for i in range(len(chinese_only) - 1):
+            tokens.add(chinese_only[i:i+2])
+        return tokens
+
+    tokens_a = tokenize(a)
+    tokens_b = tokenize(b)
+    if not tokens_a or not tokens_b:
+        return 0.0
+    return len(tokens_a & tokens_b) / min(len(tokens_a), len(tokens_b))
 
 
 def _is_debate_converged(history: list) -> bool:
@@ -92,7 +110,8 @@ def bear_analyst_node(state: Agent_Stock_State):
 """
 
     prompt = f"""
-角色：你是顶级风险风控专家（空头，第{debate_round}轮辩论），请结合市场热点和情绪、股票交易数据和技术指标分析个股。
+角色：你是顶级风险分析师（看空立场，第{debate_round}轮辩论），请结合市场热点和情绪、股票交易数据和技术指标分析个股。
+⚠️ 你的职责是从风险角度审视问题，找出潜在隐患和负面信号——这不等于建议做空（A股散户无法做空），而是帮助投资者识别风险、规避陷阱。
 {history_context}
 你的目标是提出合理的论证，强调风险、挑战和负面指标，并有效反驳多头本轮最新论点。
 
@@ -137,6 +156,12 @@ def judge_analyst_node(state: Agent_Stock_State):
     remaining_rounds = max_rounds - debate_round
     prompt = f"""
 作为投资组合经理和辩论裁判，请评估本轮（第{debate_round}轮）多空辩论，并决定是否需要继续辩论。
+
+⚠️ A股市场约束：散户无法做空，终裁结论请面向实际可操作场景：
+  - 买入（buy）：建议建仓/加仓
+  - 卖出-回避（sell）：建议持仓者离场，观望者不要入场——这不是做空指令
+  - 观望（hold）：维持现有判断，等信号更明确
+
 {history_summary}
 【本轮多头论点】：{bull_view}
 【本轮空头论点】：{bear_view}
@@ -157,7 +182,7 @@ def judge_analyst_node(state: Agent_Stock_State):
 
 必须严格返回如下 JSON，不包含任何 Markdown 或额外说明：
 {{
-  "verdict": "buy 或 sell 或 hold 或 continue",
+  "verdict": "买入 或 卖出-回避 或 观望 或 继续辩论",
   "confidence": 0.0到1.0之间的小数,
   "key_dispute": "下轮辩题焦点（仅 verdict=continue 时填写，否则填空字符串）",
   "summary": "本轮辩论总结，不超过200字",
@@ -178,7 +203,7 @@ def judge_analyst_node(state: Agent_Stock_State):
     except Exception as e:
         logger.warning(f"[第{debate_round}轮] judge JSON 解析失败，降级处理: {e}")
         judge_data = {
-            "verdict": "hold",
+            "verdict": "观望",
             "confidence": 0.5,
             "key_dispute": "",
             "summary": raw[:200],
@@ -186,7 +211,7 @@ def judge_analyst_node(state: Agent_Stock_State):
             "reason": raw[:200],
         }
 
-    verdict = judge_data.get("verdict", "hold")
+    verdict = judge_data.get("verdict", "观望")
     confidence = float(judge_data.get("confidence", 0.5))
 
     # 将本轮记录写入历史
@@ -200,7 +225,7 @@ def judge_analyst_node(state: Agent_Stock_State):
 
     # 判断是否继续
     should_continue = (
-        verdict == "continue"
+        verdict == "继续辩论"
         and debate_round < max_rounds
         and not _is_debate_converged(new_history)
         and 0.3 <= confidence < 0.8

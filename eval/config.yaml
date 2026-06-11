@@ -32,3 +32,17 @@ thresholds:
 scoring:
   debate_field_max_chars: 0       # 0=不截断，使用 debate_history 全文；>0 则每字段最多 N 字符
   judge_report_max_chars: 0       # 0=不截断裁判报告
+
+# Operational metrics —— 成本换算表（CNY / 每百万 token）
+# 注意：此为估算价（来源 https://api-docs.deepseek.com/quick_start/pricing 第三方追踪，
+#       未计入缓存命中折扣，属上界）。请按官方实时价核对后修正。
+# provider 名与 config.llm.provider / get_llm_by_provider 中的别名一致。
+pricing:
+  deepseek-v4-pro:  { input_per_1m: 12.0, output_per_1m: 25.0 }   # TODO 核对官方价
+  deepseek-v4-flash: { input_per_1m: 1.0,  output_per_1m: 2.0 }   # 国内域名价（约）
+  deepseek:         { input_per_1m: 1.0,  output_per_1m: 2.0 }    # deepseek-chat 已是 v4-flash 别名
+  doubao:           { input_per_1m: 0.8,  output_per_1m: 2.0 }    # TODO 核对火山方舟价
+
+# 运行预算（仅作独立警示，不参与 pass/fail 判定）
+budgets:
+  total_tokens_warn: 200000       # 单 case token 超此值时在报告中提示（0=关闭）

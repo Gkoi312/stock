@@ -4,7 +4,7 @@ from .schemas import Agent_Stock_State
 # 导入所有节点
 from .nodes.news_collector import news_collector_node
 from .nodes.get_stock_data import stock_data_node
-from .nodes.analyst import analyst_node
+from .nodes.analyst import analyst_node, market_analyst_node
 from .nodes.technical import technical_analyst_node
 from .nodes.news_collector import news_collector_node_stock
 from .nodes.get_stock_data import get_stock_detail_data
@@ -20,7 +20,7 @@ def create_agent_graph():
     # 1. 添加节点
     workflow.add_node("news_collector", news_collector_node)
     workflow.add_node("stock_data", stock_data_node)
-    workflow.add_node("analyst", analyst_node)
+    workflow.add_node("analyst", market_analyst_node)
 
     # 2. 定义边 (流程控制)
     workflow.set_entry_point("news_collector")

@@ -12,7 +12,7 @@ from typing import Any, Dict
 
 REQUIRED_TOP_FIELDS = ["stock_details"]
 REQUIRED_ITEM_FIELDS = ["name", "code", "price", "recommendation", "tp", "sl", "reason"]
-VALID_RECOMMENDATIONS = {"买入", "观望", "卖出", "buy", "sell", "hold"}
+VALID_RECOMMENDATIONS = {"买入", "观望", "卖出", "卖出/回避", "卖出-回避", "buy", "sell", "hold"}
 
 
 def score_json_validity(report_json: Any) -> Dict:

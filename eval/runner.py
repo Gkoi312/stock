@@ -33,7 +33,7 @@ if sys.platform == "win32":
     import io
     sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
-from eval.report_format import format_eval_report
+from eval.report_format import format_eval_report, format_summary_report
 from eval.run_agent import run_agent
 from eval.scorers import (
     score_conclusion_plausibility,
@@ -166,20 +166,63 @@ def _resolve_judge_report(analysis_context: Dict, trace: List[Dict]) -> str:
 
 
 def _compute_totals(scores: Dict[str, Dict]) -> Dict:
-    total_score = sum(r["value"] for r in scores.values())
-    max_score = sum(DIMENSION_MAX_SCORE[dim] for dim in scores)
-    passed = all(r["passed"] for r in scores.values())
+    """聚合得分，区分三态：
+
+    - 仅 status=="scored" 的维度计入 total/max。
+    - passed=None（INVALID）当：存在 error 维度（评测故障），或无任何 scored 维度。
+    - passed=True/False：基于 scored 维度的通过情况。
+    skipped（无可评对象）不令整个 case 失效——让已评维度的判定生效。
+    """
+    scored = {d: r for d, r in scores.items() if r.get("status", "scored") == "scored"}
+    errored = [d for d, r in scores.items() if r.get("status") == "error"]
+    skipped = [d for d, r in scores.items() if r.get("status") == "skipped"]
+
+    total_score = sum(r["value"] for r in scored.values())
+    max_score = sum(DIMENSION_MAX_SCORE[dim] for dim in scored)
+
+    if errored or not scored:
+        passed = None  # 评测未完成 → INVALID，不计入通过率
+    else:
+        passed = all(r["passed"] for r in scored.values())
+
     return {
         "total_score": total_score,
         "max_score": max_score,
         "passed": passed,
+        "scored_dims": len(scored),
+        "errored_dims": len(errored),
+        "skipped_dims": len(skipped),
     }
+
+
+def _determine_case_status(record: Dict, totals: Dict) -> str:
+    """判定 case 级状态：agent_error / scoring_error / no_output / ok"""
+    if record.get("errors"):
+        return "agent_error"
+    if totals.get("errored_dims", 0) > 0:
+        return "scoring_error"
+    if totals.get("scored_dims", 0) == 0:
+        return "no_output"
+    return "ok"
+
+
+def _case_verdict(record: Dict) -> str:
+    """供展示的判定标签：PASS / FAIL / INVALID"""
+    passed = record.get("passed")
+    if passed is True:
+        return "PASS"
+    if passed is False:
+        return "FAIL"
+    return "INVALID"
 
 
 def _apply_thresholds(scores: Dict[str, Dict], config: Dict) -> Dict[str, Dict]:
     """用 config.yaml 中的 thresholds 覆盖各维度 passed 判定"""
     thresholds = config.get("thresholds", {})
     for dim, result in scores.items():
+        # error/skipped 维度 value 为 None，passed 保持 None，不参与阈值判定
+        if result.get("status", "scored") != "scored" or result.get("value") is None:
+            continue
         min_key = f"{dim}_min"
         if min_key in thresholds:
             result["passed"] = result["value"] >= thresholds[min_key]
@@ -199,18 +242,25 @@ def _make_error_record(case: Dict, error_msg: str, dimensions: List[str]) -> Dic
         "scores": {},
         "total_score": 0,
         "max_score": 0,
-        "passed": False,
+        "passed": None,            # 执行异常 → INVALID，不计入通过率
+        "case_status": "agent_error",
+        "metrics": {},
         "errors": [error_msg],
         "dimensions_run": dimensions,
     }
 
 
 def _run_agent_with_timeout(stock_code: str, provider: str, fixture: Dict, timeout_s: int):
-    """在独立线程中运行 Agent，超时则抛出 TimeoutError"""
+    """在独立线程中运行 Agent，超时则抛出 TimeoutError。
+
+    返回 (result_json, analysis_context, trace, meter)，meter 为 token 计量器。
+    """
     def _target():
         EvalEnvAdapter = _get_eval_env_adapter()
-        with EvalEnvAdapter(fixture):
-            return run_agent(stock_code, provider=provider)
+        adapter = EvalEnvAdapter(fixture)
+        with adapter:
+            result_json, analysis_context, trace = run_agent(stock_code, provider=provider)
+        return result_json, analysis_context, trace, adapter.meter
 
     with ThreadPoolExecutor(max_workers=1) as executor:
         future = executor.submit(_target)
@@ -236,7 +286,7 @@ def run_scorers(
         if dim == "json_validity":
             scores[dim] = score_json_validity(result_json)
         elif dim == "factual_consistency":
-            scores[dim] = score_factual_consistency(result_json, fixture, llm=judge_llm)
+            scores[dim] = score_factual_consistency(result_json, fixture, llm=judge_llm, analysis_context=analysis_context)
         elif dim == "debate_quality":
             scores[dim] = score_debate_quality(
                 debate_history=debate_history,
@@ -263,9 +313,14 @@ def run_scorers(
             )
 
         result = scores[dim]
+        # json_validity 等静态评分器不带 status，统一默认 scored
+        result.setdefault("status", "scored")
+        status = result["status"]
+        icon = {"scored": "✅" if result.get("passed") else "❌",
+                "error": "⚠️", "skipped": "➖"}.get(status, "❓")
         logger.info(
-            f"   📝 {dim:<25} {'✅' if result['passed'] else '❌'} "
-            f"(value={result['value']})"
+            f"   📝 {dim:<25} {icon} "
+            f"(status={status}, value={result['value']})"
         )
 
     if config:
@@ -308,12 +363,16 @@ def run_single_case(
         "stock_code": stock_code,
         "timestamp": datetime.now().isoformat(),
         "dry_run": dry_run,
+        "agent_model": config.get("llm", {}).get("provider", "unknown"),
+        "judge_model": config.get("judge", {}).get("provider", "unknown"),
         "result_json": None,
         "analysis_context": {},
         "trace": [],
         "scores": {},
         "total_score": None,
         "passed": False,
+        "case_status": None,
+        "metrics": {},
         "errors": [],
         "dimensions_run": dimensions,
     }
@@ -322,6 +381,7 @@ def run_single_case(
         logger.info("🔧 DRY RUN — 跳过 Agent 执行和 LLM 评分")
         record["scores"] = {
             dim: {
+                "status": "scored",
                 "passed": True,
                 "value": DIMENSION_MAX_SCORE[dim],
                 "details": {"dry_run": True},
@@ -330,6 +390,7 @@ def run_single_case(
         }
         totals = _compute_totals(record["scores"])
         record.update(totals)
+        record["case_status"] = _determine_case_status(record, totals)
         return record
 
     result_json = None
@@ -347,24 +408,29 @@ def run_single_case(
         record["analysis_context"] = analysis_context
         record["trace"] = trace
         record["duration_s"] = saved_record.get("duration_s")
+        record["metrics"] = saved_record.get("metrics", {})  # 沿用历史 metrics（重打分不重跑 agent）
         record["rescore_from"] = saved_record.get("timestamp")
         logger.info("⏭️  跳过 Agent，使用已有结果重跑评分")
     else:
         # ── Step 1: 运行 Agent ──
+        from eval.metrics import TokenMeter, assemble_metrics
         t_start = time.time()
         agent_provider = config.get("llm", {}).get("provider", None)
         timeout_s = config.get("run", {}).get("timeout_per_case_seconds")
+        meter = None
         try:
             if timeout_s and timeout_s > 0:
-                result_json, analysis_context, trace = _run_agent_with_timeout(
+                result_json, analysis_context, trace, meter = _run_agent_with_timeout(
                     stock_code, agent_provider, fixture, timeout_s
                 )
             else:
                 EvalEnvAdapter = _get_eval_env_adapter()
-                with EvalEnvAdapter(fixture):
+                adapter = EvalEnvAdapter(fixture)
+                with adapter:
                     result_json, analysis_context, trace = run_agent(
                         stock_code, provider=agent_provider
                     )
+                meter = adapter.meter
         except FuturesTimeoutError:
             msg = f"Agent 运行超时（>{timeout_s}s）"
             logger.error(f"❌ {msg}")
@@ -379,34 +445,58 @@ def run_single_case(
             analysis_context = {"error": str(e)}
             trace = []
 
-        duration_s = time.time() - t_start
-        record["duration_s"] = round(duration_s, 1)
+        duration_s = round(time.time() - t_start, 1)
+        record["duration_s"] = duration_s
         record["result_json"] = result_json
         record["analysis_context"] = analysis_context
         record["trace"] = trace
+        # operational metrics（与正确性评分正交，单独成块）
+        record["metrics"] = assemble_metrics(
+            meter or TokenMeter(),
+            analysis_context if isinstance(analysis_context, dict) else {},
+            duration_s,
+            agent_provider,
+            config.get("pricing", {}),
+        )
         logger.info(f"⏱️  Agent 运行耗时: {duration_s:.1f}s")
 
     # ── Step 2: 逐维度评分 ──
-    logger.info("📊 开始评分...")
-    record["scores"] = run_scorers(
-        result_json=result_json,
-        analysis_context=analysis_context,
-        trace=trace,
-        fixture=fixture,
-        judge_llm=judge_llm,
-        dimensions=dimensions,
-        config=config,
-    )
+    if record["errors"]:
+        # agent 抛异常/超时 → 无可评对象，全维度 skipped，跳过 scorer 调用
+        logger.info("⏭️  Agent 未成功产出，跳过评分（标记 INVALID）")
+        record["scores"] = {
+            dim: {
+                "status": "skipped",
+                "passed": None,
+                "value": None,
+                "details": {"error": "agent 未成功产出，跳过评分"},
+            }
+            for dim in dimensions
+        }
+    else:
+        logger.info("📊 开始评分...")
+        record["scores"] = run_scorers(
+            result_json=result_json,
+            analysis_context=analysis_context,
+            trace=trace,
+            fixture=fixture,
+            judge_llm=judge_llm,
+            dimensions=dimensions,
+            config=config,
+        )
 
     # ── Step 3: 汇总 ──
     totals = _compute_totals(record["scores"])
     record.update(totals)
+    record["case_status"] = _determine_case_status(record, totals)
 
-    passed_count = sum(1 for r in record["scores"].values() if r["passed"])
+    passed_count = sum(1 for r in record["scores"].values() if r.get("passed") is True)
+    verdict_icon = {"PASS": "✅ PASS", "FAIL": "❌ FAIL", "INVALID": "⚠️ INVALID"}[_case_verdict(record)]
     logger.info(
         f"🏁 总分: {record['total_score']}/{record['max_score']} | "
-        f"通过维度: {passed_count}/{len(record['scores'])} | "
-        f"{'✅ ALL PASSED' if record['passed'] else '❌ 存在未通过维度'}"
+        f"通过维度: {passed_count}/{totals['scored_dims']} scored "
+        f"(err={totals['errored_dims']}, skip={totals['skipped_dims']}) | "
+        f"{verdict_icon} [{record['case_status']}]"
     )
 
     return record
@@ -421,6 +511,7 @@ def save_results(records: List[Dict], results_dir: str) -> Dict[str, str]:
     jsonl_path = os.path.join(results_dir, f"{base_name}.jsonl")
     json_path = os.path.join(results_dir, f"{base_name}.json")
     md_path = os.path.join(results_dir, f"{base_name}_report.md")
+    summary_path = os.path.join(results_dir, f"{base_name}_summary.md")
 
     with open(jsonl_path, "w", encoding="utf-8") as f:
         for record in records:
@@ -432,46 +523,66 @@ def save_results(records: List[Dict], results_dir: str) -> Dict[str, str]:
     with open(md_path, "w", encoding="utf-8") as f:
         f.write(format_eval_report(records))
 
-    logger.info(f"\n📁 结果已写入:")
-    logger.info(f"   JSONL（CI）:  {jsonl_path}")
-    logger.info(f"   JSON（可读）: {json_path}")
-    logger.info(f"   Markdown:     {md_path}")
+    with open(summary_path, "w", encoding="utf-8") as f:
+        f.write(format_summary_report(records))
 
-    return {"jsonl": jsonl_path, "json": json_path, "markdown": md_path}
+    logger.info(f"\n📁 结果已写入:")
+    logger.info(f"   JSONL（CI）:    {jsonl_path}")
+    logger.info(f"   JSON（可读）:   {json_path}")
+    logger.info(f"   Markdown（全）:  {md_path}")
+    logger.info(f"   Markdown（摘要）: {summary_path}")
+
+    return {"jsonl": jsonl_path, "json": json_path, "markdown": md_path, "summary": summary_path}
 
 
 def print_summary(records: List[Dict]):
     """打印评测汇总表"""
-    print("\n" + "=" * 70)
+    print("\n" + "=" * 92)
     print("📊 评测汇总")
-    print("=" * 70)
-    print(f"{'Case':<35} {'总分':<8} {'通过':<8} {'耗时'}")
-    print("-" * 70)
+    print("=" * 92)
+    print(f"{'Case':<30} {'判定':<10} {'总分':<8} {'tokens':<9} {'¥':<7} {'辩论':<5} {'耗时'}")
+    print("-" * 92)
+    verdict_label = {"PASS": "✅PASS", "FAIL": "❌FAIL", "INVALID": "⚠️INVALID"}
     for r in records:
-        case_short = r["case_id"][:33]
+        case_short = r["case_id"][:28]
         total = f"{r.get('total_score', 'N/A')}/{r.get('max_score', 'N/A')}"
-        passed = "✅" if r.get("passed") else "❌"
+        verdict = verdict_label[_case_verdict(r)]
+        m = r.get("metrics") or {}
+        tokens = m.get("total_tokens")
+        tokens_s = f"{tokens/1000:.1f}k" if tokens else "—"
+        cost = m.get("est_cost_cny")
+        cost_s = f"{cost:.3f}" if cost is not None else "—"
+        rounds = m.get("debate_rounds")
+        rounds_s = str(rounds) if rounds is not None else "—"
         duration = f"{r.get('duration_s', 'N/A')}s"
-        print(f"{case_short:<35} {total:<8} {passed:<8} {duration}")
+        print(f"{case_short:<30} {verdict:<10} {total:<8} {tokens_s:<9} {cost_s:<7} {rounds_s:<5} {duration}")
 
-    # 按维度汇总
-    print("\n" + "-" * 70)
-    print("按维度汇总:")
-    dimension_names = ALL_DIMENSIONS
-    for dim in dimension_names:
-        values = [
-            r["scores"].get(dim, {}).get("value", 0)
-            for r in records
-            if dim in r.get("scores", {})
-        ]
-        if values:
-            avg = sum(values) / len(values)
-            passed_count = sum(
-                1 for r in records
-                if r.get("scores", {}).get(dim, {}).get("passed", False)
-            )
-            print(f"  {dim:<30} avg={avg:.2f}  passed={passed_count}/{len(values)}")
-    print("=" * 70)
+    # 判定计数（INVALID 与 FAIL 分开）
+    n_pass = sum(1 for r in records if r.get("passed") is True)
+    n_fail = sum(1 for r in records if r.get("passed") is False)
+    n_invalid = sum(1 for r in records if r.get("passed") is None)
+    print("-" * 92)
+    print(f"判定: ✅ {n_pass} PASS  |  ❌ {n_fail} FAIL  |  ⚠️ {n_invalid} INVALID（评测未完成，已排除出通过率）")
+
+    # 按维度汇总（仅 scored 维度计入均值，error/skipped 单列）
+    print("\n" + "-" * 92)
+    print("按维度汇总（avg 仅基于 scored 维度）:")
+    for dim in ALL_DIMENSIONS:
+        dim_results = [r.get("scores", {}).get(dim) for r in records if dim in r.get("scores", {})]
+        dim_results = [d for d in dim_results if d]
+        if not dim_results:
+            continue
+        scored = [d for d in dim_results if d.get("status", "scored") == "scored"]
+        n_err = sum(1 for d in dim_results if d.get("status") == "error")
+        n_skip = sum(1 for d in dim_results if d.get("status") == "skipped")
+        if scored:
+            avg = sum(d["value"] for d in scored) / len(scored)
+            passed_count = sum(1 for d in scored if d.get("passed"))
+            print(f"  {dim:<28} avg={avg:.2f}  passed={passed_count}/{len(scored)}"
+                  f"  ⚠️err={n_err}  ➖skip={n_skip}")
+        else:
+            print(f"  {dim:<28} （无 scored 样本）  ⚠️err={n_err}  ➖skip={n_skip}")
+    print("=" * 92)
 
 
 def _resolve_dimensions(args) -> List[str]:
@@ -635,8 +746,8 @@ def main():
     save_results(records, results_dir)
     print_summary(records)
 
-    # 返回退出码（CI 友好）
-    all_passed = all(r.get("passed", False) for r in records)
+    # 返回退出码（CI 友好）：仅当所有 case 均 PASS 才 0；FAIL 或 INVALID 均非 0
+    all_passed = all(r.get("passed") is True for r in records)
     sys.exit(0 if all_passed else 1)
 
 

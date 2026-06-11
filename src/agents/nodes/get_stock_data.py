@@ -72,4 +72,16 @@ def get_stock_detail_data(state:Agent_Stock_State):
     history_records= db.get_stock_indicators_history_list(stock_code,30) # 30天指标
     recent_result = db.get_recent_analysis(stock_code,1) # 最新信号
 
-    return {"stock_data":recent_result,"history_records":history_records ,"target_code":target_code }
+    # 从查询结果中提取股票名称（即使数据为空也尽量传递）
+    stock_name = ""
+    if recent_result:
+        stock_name = recent_result[0].get("stock_name", "")
+    elif history_records:
+        stock_name = history_records[0].get("stock_name", "")
+
+    return {
+        "stock_data": recent_result,
+        "history_records": history_records,
+        "target_code": target_code,
+        "stock_name": stock_name,
+    }
