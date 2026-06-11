@@ -1596,6 +1596,29 @@ case_001 run3 的 `case_status=scoring_error`，`passed=None`（INVALID）。该
 
 ---
 
+### 为什么 P5 引入了这么多问题？
+
+P5（事实卡片）是评测体系中最深层的架构改动——它改变了 agent 接收信息的格式：
+
+```
+修复前：stock_data (JSON) → LLM 直接读 → 自己写数值（精度衰减）
+修复后：stock_data (JSON) → Python 格式化 → 事实卡片文本 → LLM 引用（精度准确）
+```
+
+这个改动带来了两个意料之外的连锁效应：
+
+1. **格式变化触发正则 bug**：旧 prompt 中 agent 写 `RSI 31.76`，正则 `RSI{_SEP}(\d+)` 正常工作。事实卡片写 `RSI(14): 31.76`——这是正确的金融写法，但正则的 `(` 字符类 + 回溯机制从未被测试过这种格式。
+
+2. **信息丢失**：事实卡片替换了原始 `stock_data` JSON。旧 prompt 传了整个 JSON 对象（含 name/code），事实卡片只传了技术指标数值。Agent 被迫猜测股票名称。
+
+**为什么单次验证没发现？** P5 只对 case_001 做了单次冒烟测试（9/9），case_001 恰好没有触发 RSI(14) 误匹配（该 case 的 RSI 值不在 report 中写成 `RSI(14)` 格式），且 stock_name 在 case_001 的 adapter mock 中幸运地被传入了。这再次证明了记录十一的核心结论：**单次评测不可靠，必须 N≥3 的重复实验才能暴露边界问题。**
+
+### 经验教训
+
+1. **架构改动需要全量回归**：任何改变 prompt 格式的修改，5 个 case 各跑至少 1 次是最低验证门槛。
+2. **正则表达式对输入格式敏感**：事实卡片改变了 agent 输出格式 → 所有依赖正则的 static checker 都需要重新验证。
+3. **信息传递链路要端到端测试**：`state → prompt → agent output → scorer` 每一环都要验证信息没有在中途丢失。
+
 ### 待验证
 
 - [ ] 重跑 reliability_v6（5 case × 5 runs）验证修复效果
