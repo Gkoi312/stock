@@ -142,6 +142,7 @@ def analyst_node(state: Agent_Stock_State):
     news = state.get("news",[])
     history_records = state.get("history_records",[])
     judge_report = state.get("judge_report",[])
+    debate_confidence = state.get("debate_confidence", 0.0)
     stock_name = state.get("stock_name", "") or ""
     stock_code = state.get("stock_code", "")
 
@@ -197,7 +198,11 @@ def analyst_node(state: Agent_Stock_State):
 
 	    【热点新闻】: {news}
 	    【历史数据】: {history_records}
-	    【多空观点和裁判判断】:{judge_report}
+	    【多空辩论结论】:
+	    裁判置信度={debate_confidence:.2f}（0=完全不确定，1=非常确定）。
+	    如果置信度很低（如<0.7），说明多空论据相当、信号模糊，
+	    此时「观望」是完全合理的结论，不要被裁判的方向性措辞裹挟。
+	    {judge_report}
     要求严格按以下 JSON 格式返回，不要包含任何其他说明文字或 Markdown 标签：
     {{
         "stock_details": [

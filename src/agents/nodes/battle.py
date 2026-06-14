@@ -178,7 +178,7 @@ def judge_analyst_node(state: Agent_Stock_State):
 2. 评估当前你的结论置信度（0~1）
 3. 如果置信度 >= 0.8 或剩余轮次为 0，给出终裁；否则可要求继续辩论并指明下轮焦点
 
-注意：当前还剩 {remaining_rounds} 轮可用，如果是最后一轮尽量判断支持某一方观点而非观望。
+注意：当前还剩 {remaining_rounds} 轮可用。如果双方论据质量相当、信号确实模糊，应诚实给出「观望」结论——不要强行选边。只有在你明确判断多（空）方观点质量明显占优时，才给出方向性结论。
 
 必须严格返回如下 JSON，不包含任何 Markdown 或额外说明：
 {{
@@ -234,7 +234,7 @@ def judge_analyst_node(state: Agent_Stock_State):
     logger.info(f"[第{debate_round}轮] 裁判结论: verdict={verdict}, confidence={confidence:.2f}, continue={should_continue}")
 
     return {
-        "judge_report": response.content,
+        "judge_report": raw,
         "debate_history": new_history,
         "debate_round": debate_round + 1,
         "debate_continue": should_continue,
