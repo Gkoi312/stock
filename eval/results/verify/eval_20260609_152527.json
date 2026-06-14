@@ -1,0 +1,120 @@
+[
+  {
+    "case_id": "case_001_maotai_basic",
+    "stock_code": "600519",
+    "timestamp": "2026-06-09T15:24:59.777298",
+    "dry_run": false,
+    "agent_model": "deepseek-v4-pro",
+    "judge_model": "deepseek-v4-pro",
+    "result_json": null,
+    "analysis_context": {
+      "error": "Connection error."
+    },
+    "trace": [
+      {
+        "event_type": "ai_status",
+        "payload_summary": "正在分析新闻热点",
+        "timestamp_ms": 1780989912467
+      },
+      {
+        "event_type": "ai_chunk",
+        "payload_summary": "【新闻热点】\n新闻搜集服务暂时不可用。\n\n",
+        "timestamp_ms": 1780989912467
+      },
+      {
+        "event_type": "ai_status",
+        "payload_summary": "正在进行技术面分析",
+        "timestamp_ms": 1780989919950
+      },
+      {
+        "event_type": "ai_chunk",
+        "payload_summary": "【技术面分析】\n技术面分析服务暂时不可用。\n\n",
+        "timestamp_ms": 1780989919950
+      },
+      {
+        "event_type": "ai_error",
+        "payload_summary": "error: Connection error.",
+        "timestamp_ms": 1780989927468
+      },
+      {
+        "event_type": "fatal_error",
+        "payload_summary": "Connection error.",
+        "timestamp_ms": 1780989927469
+      }
+    ],
+    "scores": {
+      "json_validity": {
+        "passed": false,
+        "value": 0,
+        "details": {
+          "parse_ok": false,
+          "has_stock_details": false,
+          "item_count": 0,
+          "field_issues": [
+            "report_json 为 None"
+          ],
+          "type_issues": []
+        },
+        "status": "scored"
+      },
+      "factual_consistency": {
+        "status": "skipped",
+        "passed": null,
+        "value": null,
+        "details": {
+          "error": "report_json 为 None，无可评对象"
+        }
+      },
+      "debate_quality": {
+        "status": "skipped",
+        "passed": null,
+        "value": null,
+        "details": {
+          "error": "无辩论历史记录，无可评对象"
+        }
+      },
+      "reasoning_coherence": {
+        "status": "skipped",
+        "passed": null,
+        "value": null,
+        "details": {
+          "error": "report_json 为 None，无可评对象"
+        }
+      },
+      "conclusion_plausibility": {
+        "status": "skipped",
+        "passed": null,
+        "value": null,
+        "details": {
+          "error": "report_json 为 None，无可评对象"
+        }
+      }
+    },
+    "total_score": 0,
+    "passed": false,
+    "case_status": "ok",
+    "metrics": {
+      "duration_s": 27.7,
+      "debate_rounds": 0,
+      "model": "deepseek-v4-pro",
+      "llm_calls": 0,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "est_cost_cny": 0.0
+    },
+    "errors": [],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ],
+    "duration_s": 27.7,
+    "max_score": 1,
+    "scored_dims": 1,
+    "errored_dims": 0,
+    "skipped_dims": 4
+  }
+]
