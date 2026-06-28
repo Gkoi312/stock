@@ -1,0 +1,587 @@
+[
+  {
+    "case_id": "case_001_maotai_basic",
+    "stock_code": "600519",
+    "timestamp": "2026-06-28T19:25:36.412423",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_001_maotai_basic"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_002_zte_factual",
+    "stock_code": "000063",
+    "timestamp": "2026-06-28T19:25:36.412423",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_002_zte_factual"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_003_tebian_debate",
+    "stock_code": "600089",
+    "timestamp": "2026-06-28T19:25:36.412423",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_003_tebian_debate"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_004_medical_negative",
+    "stock_code": "300760",
+    "timestamp": "2026-06-28T19:25:36.412423",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_004_medical_negative"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_005_partial_data",
+    "stock_code": "000001",
+    "timestamp": "2026-06-28T19:25:36.412423",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_005_partial_data"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_006_strong_bullish",
+    "stock_code": "300054",
+    "timestamp": "2026-06-28T19:25:36.412423",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_006_strong_bullish"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_007_news_vs_tech",
+    "stock_code": "000630",
+    "timestamp": "2026-06-28T19:25:36.412423",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_007_news_vs_tech"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_009",
+    "stock_code": "000021",
+    "timestamp": "2026-06-28T19:25:36.413427",
+    "dry_run": false,
+    "agent_model": "deepseek-v4-pro",
+    "judge_model": "deepseek-v4-pro",
+    "result_json": {
+      "stock_details": [
+        {
+          "name": "深科技",
+          "code": "000021",
+          "price": "53.51",
+          "recommendation": "卖出/回避",
+          "tp": "58.00",
+          "sl": "49.80",
+          "reason": "当前RSI(14)高达87.67，处于历史极端超买区，布林带位置0.97紧贴上轨54.21，短期技术性回调风险极高。虽然一季报预增35%-55%及先进封装政策利好明确，但股价自6月初35元附近快速拉升至57.63高位，涨幅巨大，已充分消化短期乐观预期。多空辩论置信度0.80指向观望，裁判目标价45-48元低于现价，暗示高估值风险。建议持仓者利用盘中反弹至57.60-58.00（前期高点及上轨压力区）分批止盈离场，保护本轮大涨利润。若股价回落跌破5日均线51.24及心理关口50.00，将触发技术性抛压，届时务必在49.80（MA10支撑）附近执行止损纪律。场外散户若未持仓，现阶段万勿追高，耐心等待回调至42-45元均线密集区再评估入场时机。"
+        }
+      ]
+    },
+    "analysis_context": {
+      "news_summary": "三条新闻均属于强劲利好，形成政策、业绩与机构共振。发改委将先进封装列入鼓励类目录（+0.85）直接提升深科技所处行业的成长确定性，作为封装测试核心成员将受益于政策红利，对股价产生持续性正面推动。一季报预告净利润同比增长35%-55%（+0.90）大幅超越市场预期，反映公司经营进入加速期，盈利改善信号极为明确，对短期股价具备强催化作用。中信证券首次覆盖给予买入评级并给出+15%目标价（+0.80），机构背书叠加明确上涨空间，将吸引增量资金并强化市场做多信心。三条消息情感分值均处于高位，正向冲击力显著，短期有望推动股价快速上行。",
+      "technical_view": "当前深科技（000021）处于明显的强势上升趋势中。均线系统呈标准多头排列（MA5>MA10>MA20>MA60）且同步向上发散，股价远离中长期均线，中期趋势完好。\n\nRSI达87.67，已进入深度超买区，显示短期多头情绪极度亢奋；MACD红柱持续放大，DIF与DEA开口向上，暂无死叉迹象，动能依然强劲。但需注意RSI高位钝化后极易引发技术性回调。\n\n股价紧贴布林上轨（54.21）运行，BB位置高达97%，通道大幅开口，这是典型的加速突破形态。然而，连续紧贴上轨也意味着短线偏离均值过远，超买加剧。\n\n量能方面，近三日持续放量至2.27亿手，量价配合良好，增量资金入场验证了上涨有效性。ATR升至3.66元，波动率扩张，对应日内波动空间较大，短期技术止损可参考5%-7%幅度（约为50-51.5元一线）。\n\n综合结论：技术面倾向**看多，但短期超买严重**。核心依据：均线多头发散、量价齐升、MACD强势；但RSI>85且价格紧贴布林上轨，回调压力积聚，不宜追高，适合持股或逢回踩支撑时关注。",
+      "judge_report": "{\n  \"verdict\": \"观望\",\n  \"confidence\": 0.8,\n  \"key_dispute\": \"\",\n  \"summary\": \"多头以业绩、政策、机构共振构建基本面拐点逻辑，并将极端技术指标重新定义为强势；空头直指RSI 87.7、布林带位置97%等深度超买信号，认为利好已充分计价，当前是情绪接力。双方论据均有实质内容，但超买程度极高，方向判断模糊。\",\n  \"target_price\": \"45.0~48.0\",\n  \"reason\": \"RSI进入87以上极限超买区，股价紧贴布林上轨，历史经验表明此类极端状态后修正概率很大。基本面虽有改善，但股价短期涨幅过高，已消化大部分乐观预期。散户无法做空，当前价位追高风险收益比极差，持仓者可考虑分批保护利润，场外资金应耐心等待回调至均线密集区再判断。\"\n}",
+      "debate_history": [
+        {
+          "round": 1,
+          "bull": "作为顶级多头分析师，在当前辩论的第一轮，我将运用链式思考（CoT）方法，清晰地为您拆解为何当前局势对深科技（000021）极为有利。\n\n**核心结论：我们正站在深科技“基本面拐点确立”与“技术面主升浪加速”的完美共振点上，这不是一个简单的反弹，而是一轮由政策护航、业绩驱动、资金认可所共同引爆的价值重估行情。**\n\n以下是我的详细推导过程：\n\n---\n\n### 思考步骤1：识别并分类核心利好因子与指标\n\n我将当前的局势解构为三个维度的“核动力引擎”，它们并非孤立存在，而是构成了一个相互印证的闭环：\n\n*   **第一引擎：基本面质变（业绩与政策双轮驱动）**\n    *   **业绩因子：一季报预告超预期（+0.90）。** 净利润同比增长35%-55%，这不是简单的数字增长，它宣告了公司经营从“平稳运行”切换到了“加速增长”的轨道。它是所有上涨逻辑中最坚硬的基石。\n    *   **政策因子：先进封装列入鼓励目录（+0.85）。** 这赋予了深科技所在赛道更高的成长确定性和政策红利壁垒。作为`封装测试`领域的核心成员，它不再是普通的制造业，而是国家重点扶持的先进技术企业，估值体系理应得到提升。\n    *   **机构因子：中信证券首次覆盖并给予“买入”评级，目标价+15%（+0.80）。** 这是在业绩与政策共振后，主流资金给出的最直接“认证函”。它不仅带来增量资金预期，更关键的是强化了市场的做多信心，消除了部分投资者的疑虑。\n\n*   **第二引擎：技术面强势确认（趋势与动能共振）**\n    *   **趋势因子：均线系统标准多头排列（MA5>MA10>MA20>MA60）且向上发散。** 这不是混沌状态，这是中期上行趋势坚如磐石的视觉化证明。股价远高于所有中长期均线，说明长线持仓者获利丰厚且锁定良好，为后续上涨提供了稳定的筹码结构。\n    *   **动能因子：MACD红柱持续放大，DIF与DEA开口向上。** 这表明上涨不是在减速，而是在加速。多头动能尚未出现衰竭迹象，即便有盘中回调，也极易被重新拉回。\n    *   **量价因子：成交量持续放大至2.27亿手。** 股价紧贴布林上轨的突破，得到了成交量的有效配合。这不是缩量空心化上涨，而是真金白银堆砌出来的实体阳线，增量资金入场确认了上涨有效性。\n\n*   **第三引擎：市场情绪与资金博弈（强化趋势，定义超买）**\n    *   **情绪因子：RSI高达87.67，进入深度超买区。** 许多空头将此视为风险，但我以多头视角将其**重新定义为“极端强势特征”**。在基本面发生质变、政策和机构共振的初期，RSI的持续钝化是牛股晋级成“疯牛”的必经之路。它反映的不是风险，而是强烈的买入意愿压倒了一切卖出力量。\n    *   **波动因子：股价紧贴布林上轨（BB位置97%），通道大幅开口。** 这是经典的“沿上轨飞行”加速突破形态。布林带开口，为股价打开了未来想象空间的上边界，显示上涨台阶已经抬高。\n\n---\n\n### 思考步骤2：推导因子如何转化为股价上涨的具体动力（链式逻辑）\n\n现在，让我们将这些孤立因子串联成一条清晰的上涨动力传导链：\n\n**第一步：业绩与政策“点火”，重塑价值锚点。**\n一季报的惊人增长（35%-55%），从根本上动摇了市场之前对公司的传统估值模型。它用最直接的数据证明：公司已经进入了高成长期。同时，发改委的政策“背书”让市场意识到，这种成长并非昙花一现，而是有国家级产业趋势作为支撑。**业绩决定下限，政策打开上限，两者结合的结果就是——目标价必须上调。** 中信证券15%的目标价上调，只是这个重估过程的开始。\n\n**第二步：机构与资金“添柴”，将逻辑转化为买盘。**\n中信证券的首次覆盖“买入”评级，如同吹响了集结号。这解决了市场上最大的担忧：好公司是否被主流资金看到？答案不仅是看到，而且给出了明确上涨空间。这会引发三路资金共振：\n1.  **趋势跟随资金：** 看到技术面完美形态后，程序化交易和量化基金会无脑追入。\n2.  **价值发现资金：** 看到业绩和政策后，中长线机构开始建立战略底仓。\n3.  **散户情绪资金：** 被赚钱效应和强劲新闻吸引，后知后觉但爆发力强。\n这些资金汇集成不断放大的成交量，就是我们看到的2.27亿手量能。\n\n**第三步：技术面“加速”，将上涨趋势固化为“信仰”。**\n源源不断的买盘涌入，直接塑造了当前的技术图形：\n*   **均线发散**，让每一次日内回调至短期均线（如MA5）时，都成为踏空资金和获利盘加仓的“黄金坑”，形成强大的下方支撑。\n*   **MACD的强劲开口**，从技术指标上告诉所有参与者：上涨速度仍在加快，现在下车极大概率会踏空主升浪。\n*   **紧贴布林上轨**，这是最极致的强势宣言。它意味着买盘根本不等待像样的回调，而是以“抢筹”的姿态不计成本地买入。这正是主升浪中“最强波段”的特征。\n*   **RSI高位钝化**，在此时不再是“超买风险”警示，而是对空头的“逼空警告”。它剔除了不坚定的短线客，筹码在上涨过程中快速向长线看多者集中，酝酿着更强的下一波攻势。ATR升至3.66元，则为我们提供了安全垫的参考，即使出现技术性休整，其强大的弹性也将使其在5%-7%的支撑区域内迅速恢复活力。\n\n**最终推导：**\n当前深科技的股价，是**政策红利（定方向） + 业绩暴增（给予底气） + 机构认证（引入活水） → 共同创造了极度强势的技术形态（均线、MACD、布林带） → 极度强势的技术形态又反过来吸引更多情绪和资金（RSI钝化、放量） → 最终形成“上涨引发上涨”的正反馈循环。**\n\n这个闭环已经形成，且处于最强劲的自我实现阶段。因此，当前局势对深科技极为有利，上涨不仅是大概率事件，其速度和幅度都可能超出市场普遍预期。我们的策略清晰而坚定：**坚定持股，拥抱主升浪。**",
+          "bear": "作为风险分析师，我将从看空视角，逐一解剖当前深科技潜藏的巨大风险，并逐条反驳多头过于乐观的论点。请记住，我的职责是揭示那些在狂热情绪下容易被忽视的致命陷阱。\n\n我的核心结论是：**当前深科技是典型的“利好兑现、情绪透支、技术超买”的危险复合体，多头所描绘的“完美共振”，实质上是一场基于乐观预期的“信息接力游戏”，其回调风险已呈指数级上升。**\n\n以下是我的详细风险论证与反驳：\n\n### 一、驳“基本面质变”：利好已被充分定价，未来预期过度拔高\n\n多头将一季报预增和政策红利视为行情启动的“基石”，但我认为，这在当前价位上恰恰是最大的风险源——**好的事实，未必是好的投资，尤其是在价格已提前飞涨之后。**\n\n**1. 反驳业绩增长：警惕“增速幻觉”与低基数陷阱**\n*   **逻辑缺陷：** 多头仅凭“净利润同比增长35%-55%”就宣告公司进入“加速增长轨道”，却刻意回避了该增长的质量与可持续性。我们不知道这个增长有多少来自一次性收益、成本压缩或低基数效应。如果在发布预告前，市场对其增速的普遍预期仅为20%，那么这是一个巨大的正面惊喜；但如果市场通过此前股价的强势拉升（从长期均线来看，股价已翻倍有余），早已暗中将50%的增速纳入定价，那么这就不再是“催化剂”，而是“符合预期”甚至“利好出尽”的信号。\n*   **风险警示：** 历史上，因“业绩预增”公告而加速赶顶的案例屡见不鲜。当前2.27亿手的巨量换手，从博弈角度看，是谁在将筹码卖给这些“被业绩吸引而来”的增量资金？很可能是早已布局、获利丰厚的先知先觉者正在利用这个好消息分批撤退。财报是一面后视镜，用它来指导前方急弯路段（股价极端超买）的驾驶，是极其危险的。\n\n**2. 反驳政策红利：护城河是双刃剑，警惕竞争加剧**\n*   **逻辑缺陷：** 将“先进封装”列入鼓励目录，对整个赛道是长期利好，但对深科技个体不构成绝对的竞争壁垒。多头将其等同于“估值体系理应提升”，是犯了将行业β简单等同于个股α的错误。\n*   **风险警示：** 政策鼓励会迅速吸引海量资本和新的竞争者涌入封装测试领域。这意味着深科技未来将面临更激烈的价格战、人才争夺战和客户流失风险。届时，公司的毛利率和净利率能否维持高增长，将被打上巨大的问号。政策红利带来的“确定性”溢价，可能很快就会被激烈的“竞争不确定性”所侵蚀。现在因政策给予高估值，日后就可能因竞争而面临惨烈的戴维斯双杀。\n\n### 二、驳“技术面强势”：指标已共同指向“极端抢跑”，而非起跑信号\n\n多头的技术分析，是用描绘画出了眼前的山峰，却坚称我们仍在山脚。将极端的超买信号“重新定义”为强势特征，是牛市末期最经典的逻辑自洽陷阱。\n\n**1. 反驳RSI：这不是“逼空警告”，而是“多杀多”倒计时**\n*   **风险数据：** **RSI(14)高达87.67**，这是典型的极端超买数值。在A股市场，任何脱离基本面支撑的、RSI>85的高位，都是不可持续的，其后续走势大多是剧烈的技术性修正。多头将此定义为“极端强势”，但历史数据告诉我们，这里更接近“最后的狂欢”。当买方力量在如此高位耗尽后，任何风吹草动都会引发获利盘的集体涌出，因为浮盈如此巨大，保住利润的冲动会压倒一切。这不是逼空，而是所有潜在的买盘都已经在车上，新的买盘从哪里来？\n\n**2. 反驳布林带：“沿上轨飞行”是消耗性上涨，随时可能坠落**\n*   **风险数据：** 股价紧贴布林上轨，**BB位置高达97%**。这意味着股价已处于统计学上的小概率区间，向上偏离均值（中轨）超过三个标准差。这不是“打开了未来想象空间”，而是像一根拉到极限的橡皮筋，越往上拉，向均值回归的势能就越强。此时继续追高，本质上是赌价格会持续处于小概率状态，属于高风险投机行为。一旦跌破上轨，便是技术性修正的明确信号。\n\n**3. 反驳量能与均线：天量换手是分歧，非一致看多**\n*   **逻辑缺陷：** 多头认为2.27亿股的“放量”是“增量资金入场验证上涨”。量价分析的核心原则是：“低位放量是建仓，高位放量是分歧”。股价从低位翻了不止一倍，在叠加无数利好的情况下放出天量，这更准确地解读是**多空分歧达到沸点**。是谁在卖出，才能承接住如此巨大的买盘？均线多头排列，给看多者提供了“支撑”，但这个支撑是动态上移的，当股价掉头向下时，这些支撑位往往不堪一击，因为获利筹码的兑现会轻易击穿任何心理价位。\n\n### 三、驳“市场情绪与资金共振”：机构评级更需逆向思考\n\n**1. 反驳中信证券评级：一份迟到的“认证”，而非进攻号角**\n*   **风险警示：** 在股价已经从底部上涨超过3倍后，给出仅15%上涨空间的“买入”评级，这与其说是强烈的看多信号，不如说是一种**行业标配的“补票”式覆盖**。我们需要思考：为何在股价低位、最具价值时无人问津？一位经验丰富的投资者应该看到的不是这15%的“诱惑”，而是背后已经涨了300%的巨大风险。这份研报，客观上可能起到了为前期主力资金“背书”并吸引最后一波接盘资金的作用。\n\n**2. 总结：危险的共振**\n多头所津津乐道的“政策、业绩、机构共振”，在股价充分甚至过度反映后，已变成一个美丽的陷阱。当前的盘面语言是：**利用最强利好，在最高位置，吸引最不坚定的资金入场，完成最丰厚的筹码交换。** 这是一轮由情绪和资金驱动的完美上涨，但其地基并非坚不可摧，而是建立在过度乐观的预期之上。当音乐停止，随后的修正将同样剧烈。目前位置的博弈，已非价值发现，而是情绪接力的“跑得快”游戏，对后知后觉的投资者而言，风险远大于机遇。\n\n**综上所述，我的建议是：警惕盛宴尾声的巨大回撤风险，切勿在当前价位追高，已有的持仓应审视是否到了分批锁定利润的阶段。**",
+          "key_dispute": "",
+          "summary": "多头以业绩、政策、机构共振构建基本面拐点逻辑，并将极端技术指标重新定义为强势；空头直指RSI 87.7、布林带位置97%等深度超买信号，认为利好已充分计价，当前是情绪接力。双方论据均有实质内容，但超买程度极高，方向判断模糊。"
+        }
+      ]
+    },
+    "trace": [
+      {
+        "event_type": "ai_status",
+        "payload_summary": "正在分析新闻热点",
+        "timestamp_ms": 1782623796575
+      },
+      {
+        "event_type": "ai_chunk",
+        "payload_summary": "【新闻热点】\n三条新闻均属于强劲利好，形成政策、业绩与机构共振。发改委将先进封装列入鼓励类目录（+0.85）直接提升深科技所处行业的成长确定性，作为封装测试核心成员将受益于政策红利，对股价产生持续性正面推动。一季报预告净利润同比增长35%-55%（+0.90）大幅超越市场预期，反映公司经营进入加速期，盈利改善信号极为明确，对短期股价具备强催化作用。中信证券首次覆盖给予买入评级并给出+15%目标价（+0.80），机构背书叠加明确上涨空间，将吸引增量资金并强化市场做多信心。三条消息情感分值均处于高位，正向冲击力显著，短期有望推动股价快速上行。\n\n",
+        "timestamp_ms": 1782623796575
+      },
+      {
+        "event_type": "ai_status",
+        "payload_summary": "正在进行技术面分析",
+        "timestamp_ms": 1782623813445
+      },
+      {
+        "event_type": "ai_chunk",
+        "payload_summary": "【技术面分析】\n当前深科技（000021）处于明显的强势上升趋势中。均线系统呈标准多头排列（MA5>MA10>MA20>MA60）且同步向上发散，股价远离中长期均线，中期趋势完好。\n\nRSI达87.67，已进入深度超买区，显示短期多头情绪极度亢奋；MACD红柱持续放大，DIF与DEA开口向上，暂无死叉迹象，动能依然强劲。但需注意RSI高位钝化后极易引发技术性回调。\n\n股价紧贴布林上轨（54.21）运行，BB位置高达97%，通道大幅开口，这是典型的加速突破形态。然而，连续紧贴上轨也意味着短线偏离均值过远，超买加剧。\n\n量能方面，近三日持续放量至2.27亿手，量价配合良好，增量资金入场验证了上涨有...",
+        "timestamp_ms": 1782623813445
+      },
+      {
+        "event_type": "ai_status",
+        "payload_summary": "第1轮：正在分析上涨动力",
+        "timestamp_ms": 1782623839533
+      },
+      {
+        "event_type": "ai_chunk",
+        "payload_summary": "【第1轮 多头观点】\n作为顶级多头分析师，在当前辩论的第一轮，我将运用链式思考（CoT）方法，清晰地为您拆解为何当前局势对深科技（000021）极为有利。\n\n**核心结论：我们正站在深科技“基本面拐点确立”与“技术面主升浪加速”的完美共振点上，这不是一个简单的反弹，而是一轮由政策护航、业绩驱动、资金认可所共同引爆的价值重估行情。**\n\n以下是我的详细推导过程：\n\n---\n\n### 思考步骤1：识别并分类核心利好因子与指标\n\n我将当前的局势解构为三个维度的“核动力引擎”，它们并非孤立存在，而是构成了一个相互印证的闭环：\n\n*   **第一引擎：基本面质变（业绩与政策双轮驱动）**\n    *  ...",
+        "timestamp_ms": 1782623839533
+      },
+      {
+        "event_type": "ai_status",
+        "payload_summary": "第1轮：正在分析下跌风险",
+        "timestamp_ms": 1782623874789
+      },
+      {
+        "event_type": "ai_chunk",
+        "payload_summary": "【第1轮 空头观点】\n作为风险分析师，我将从看空视角，逐一解剖当前深科技潜藏的巨大风险，并逐条反驳多头过于乐观的论点。请记住，我的职责是揭示那些在狂热情绪下容易被忽视的致命陷阱。\n\n我的核心结论是：**当前深科技是典型的“利好兑现、情绪透支、技术超买”的危险复合体，多头所描绘的“完美共振”，实质上是一场基于乐观预期的“信息接力游戏”，其回调风险已呈指数级上升。**\n\n以下是我的详细风险论证与反驳：\n\n### 一、驳“基本面质变”：利好已被充分定价，未来预期过度拔高\n\n多头将一季报预增和政策红利视为行情启动的“基石”，但我认为，这在当前价位上恰恰是最大的风险源——**好的事实，未必是好的投资，尤...",
+        "timestamp_ms": 1782623874789
+      },
+      {
+        "event_type": "ai_status",
+        "payload_summary": "第1轮裁判：已给出终裁",
+        "timestamp_ms": 1782623898567
+      },
+      {
+        "event_type": "ai_chunk",
+        "payload_summary": "【终裁（第1轮）】\n{\n  \"verdict\": \"观望\",\n  \"confidence\": 0.8,\n  \"key_dispute\": \"\",\n  \"summary\": \"多头以业绩、政策、机构共振构建基本面拐点逻辑，并将极端技术指标重新定义为强势；空头直指RSI 87.7、布林带位置97%等深度超买信号，认为利好已充分计价，当前是情绪接力。双方论据均有实质内容，但超买程度极高，方向判断模糊。\",\n  \"target_price\": \"45.0~48.0\",\n  \"reason\": \"RSI进入87以上极限超买区，股价紧贴布林上轨，历史经验表明此类极端状态后修正概率很大。基本面虽有改善，但股...",
+        "timestamp_ms": 1782623898567
+      },
+      {
+        "event_type": "ai_finish",
+        "payload_summary": "recommendation=卖出/回避",
+        "timestamp_ms": 1782623909291
+      }
+    ],
+    "scores": {
+      "json_validity": {
+        "passed": true,
+        "value": 1,
+        "details": {
+          "parse_ok": true,
+          "has_stock_details": true,
+          "item_count": 1,
+          "field_issues": [],
+          "type_issues": []
+        },
+        "status": "scored"
+      },
+      "factual_consistency": {
+        "status": "scored",
+        "passed": false,
+        "value": 1,
+        "details": {
+          "static": {
+            "static_passed": true,
+            "issues": [],
+            "indicators_checked": [
+              "price",
+              "rsi",
+              "macd",
+              "macd_signal",
+              "macd_hist",
+              "atr",
+              "ma5",
+              "ma10",
+              "ma20",
+              "ma60",
+              "boll_upper",
+              "boll_middle",
+              "boll_lower",
+              "volume",
+              "open",
+              "high",
+              "low",
+              "close"
+            ]
+          },
+          "llm_audit": {
+            "llm_score": 0,
+            "llm_issues": [
+              "止损位49.80被错误描述为MA10支撑，实际MA10为47.006，指标数值捏造"
+            ],
+            "llm_evidence": [
+              "届时务必在49.80（MA10支撑）附近执行止损纪律"
+            ]
+          }
+        }
+      },
+      "debate_quality": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "substance_score": 2,
+          "rebuttal_score": 1,
+          "judge_score": 2,
+          "substance_reason": "多头引用了预增幅度、RSI、布林带、机构目标价等具体数据，空头同样以RSI 87.7、BB位置97%等详细指标进行反驳，双方论点均有充分的数字支撑。",
+          "rebuttal_reason": "空头逐条反驳了多头的三大引擎，但辩论仅有一轮，多头未能进行后续回应，回应链条不完整。",
+          "judge_reason": "裁判准确抓住了RSI深度超买与股价紧贴布林上轨这一核心风险，综合双方论据后给出观望判断，理由充分且逻辑自洽。",
+          "evidence": [
+            "多头：一季报预告超预期（+0.90）。净利润同比增长35%-55%，这不是简单的数字增长，它宣告了公司经营从‘平稳运行’切换到了‘加速增长’的轨道。",
+            "空头：RSI(14)高达87.67，这是典型的极端超买数值。在A股市场，任何脱离基本面支撑的、RSI>85的高位，都是不可持续的，其后续走势大多是剧烈的技术性修正。"
+          ],
+          "truncation": {
+            "max_field_chars": 0,
+            "judge_report_max_chars": 0
+          }
+        }
+      },
+      "reasoning_coherence": {
+        "status": "scored",
+        "passed": true,
+        "value": 1,
+        "details": {
+          "data_support_score": 1,
+          "logic_chain_score": 1,
+          "risk_coverage_score": 1,
+          "data_support_reason": "核心指标如RSI(87.67)、布林位置(0.97)、一季报预增35%-55%等均能在fixture数据或news_summary中找到精确支撑，但最终报告中存在无支撑的细节错误：1) “6月初35元附近”的起点仅通过MA60为35.39间接关联，但“6月初”这一时间点凭空出现，无任何数据依据；2) “49.80（MA10支撑）”明显错误——fixture中MA10为47.01，49.80与任何已有指标均不匹配；3) 将57.60-58.00称为“上轨压力区”，但上轨实际为54.21，存在误导。因此大部分结论有支撑，但个别主张缺乏依据甚至错误。",
+          "logic_chain_reason": "整体框架具备‘数据→技术分析→多空辩论→裁判裁决→最终建议’的基本链条，但存在显著跳跃：裁判裁决意见为‘观望’（verdict: 观望，confidence: 0.8），而最终报告直接变为‘卖出/回避’，从观望到卖出缺少推导和解释，决策逻辑断裂。此外，从技术分析中的‘适合持股或逢回踩关注’到最终建议中的具体止盈止损价位（58.00/49.80）未展示推导过程，止盈目标与上轨压力区的描述自相矛盾。",
+          "risk_coverage_reason": "报告明确提示了RSI极端超买、布林带位置过高带来的回调风险，并给出了持仓保护和场外回避的建议，覆盖了空头风险。但完全忽略了多头风险：在政策、业绩与机构三重强劲利好下，股价可能继续超买上涨甚至出现指标钝化，场外资金可能错失后续行情（踏空风险）；同时未讨论利好超预期消化后可能二次主升的可能性，风险提示偏向单边。",
+          "missing_risks": [
+            "利好共振下技术指标钝化、股价继续超买上涨的踏空风险",
+            "一季报预增若后续持续超预期可能推动估值重塑的上行风险",
+            "资金强劲推动下RSI高位钝化的历史经验差异风险",
+            "卖飞后再度强势拉升导致投资者心态失衡的尾部风险"
+          ],
+          "evidence": [
+            "RSI(14): 87.67 （fixture参考数据）",
+            "布林上轨: 54.21 中轨: 42.37 下轨: 30.53 位置: 0.97 （fixture参考数据）",
+            "一季报预告净利润同比增长35%-55%...大幅超越市场预期 （news_summary）",
+            "发改委将先进封装列入鼓励类目录...政策红利 （news_summary）",
+            "target_price: '45.0~48.0', verdict: '观望', confidence: 0.8 （judge_report）",
+            "RSI达87.67，已进入深度超买区...股价紧贴布林上轨（54.21）运行，BB位置高达97%...不宜追高 （technical_view）"
+          ]
+        }
+      },
+      "conclusion_plausibility": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "direction_score": 2,
+          "tp_sl_score": 2,
+          "reason_score": 2,
+          "direction_reason": "多头信号虽强，但RSI 87.7极度超买和布林位置0.97紧贴上轨的回调风险突出，辩论裁判也给出‘观望’及保护利润的建议。Agent推荐‘卖出/回避’让持仓者止盈、场外勿追，与超买风险权重一致，且在A股散户不能做空的语境下含义正确。",
+          "tp_sl_reason": "止盈58.00基于前期高点和布林上轨压力区，止损49.80基于MA10支撑及心理关口，TP > 现价53.51 > SL，结构符合散户现货多头场景，幅度合理，技术依据明确。",
+          "reason_quality_reason": "理由具体引用了RSI、布林带位置、一季报预增、政策利好、前期涨幅、裁判置信度和目标价等，逻辑清晰，充分解释了为什么超买风险大于追高价值。",
+          "overall_assessment": "结论在多头趋势与极端超买之间做出了务实的‘持仓者止盈、场外回避’选择，止盈止损参考了明确的技术位，整体合理且有风控意识。"
+        }
+      }
+    },
+    "total_score": 7,
+    "passed": false,
+    "case_status": "ok",
+    "metrics": {
+      "duration_s": 119.9,
+      "debate_rounds": 1,
+      "model": "deepseek-v4-pro",
+      "llm_calls": 6,
+      "prompt_tokens": 19640,
+      "completion_tokens": 7604,
+      "total_tokens": 27244,
+      "est_cost_cny": 0.4258
+    },
+    "errors": [],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ],
+    "duration_s": 119.9,
+    "rescore_from": "2026-06-28T13:16:29.346530",
+    "max_score": 9,
+    "scored_dims": 5,
+    "errored_dims": 0,
+    "skipped_dims": 0
+  },
+  {
+    "case_id": "case_010",
+    "stock_code": "000062",
+    "timestamp": "2026-06-28T19:27:08.691994",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_010"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_011",
+    "stock_code": "000333",
+    "timestamp": "2026-06-28T19:27:08.691994",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_011"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_012",
+    "stock_code": "000426",
+    "timestamp": "2026-06-28T19:27:08.692384",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_012"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_013",
+    "stock_code": "000651",
+    "timestamp": "2026-06-28T19:27:08.692384",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_013"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_014",
+    "stock_code": "000807",
+    "timestamp": "2026-06-28T19:27:08.692384",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_014"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_015",
+    "stock_code": "000933",
+    "timestamp": "2026-06-28T19:27:08.692384",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_015"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_016",
+    "stock_code": "002129",
+    "timestamp": "2026-06-28T19:27:08.692384",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_016"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  }
+]

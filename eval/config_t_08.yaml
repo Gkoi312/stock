@@ -1,0 +1,48 @@
+# 单股产品能力评测 — 全局配置
+# =====================================
+
+# LLM 配置（用于 Agent 运行 + Judge 评分）
+llm:
+  provider: "deepseek-v4-pro"     # deepseek-v4-pro | deepseek | gemini | doubao
+  temperature: 0.8
+
+# Judge 配置（评分专用 LLM，可与 Agent 不同）
+judge:
+  provider: "deepseek-v4-pro"     # 评分模型，建议与被评模型一致以保证公平
+  temperature: 0.1                # 评分时低温度提高一致性
+
+# 评测运行配置
+run:
+  max_debate_rounds: 3
+  timeout_per_case_seconds: 2000   # 单个 case 最大运行时间
+  results_dir: "results"
+
+# 评分阈值（用于 CI 门禁）
+# json_validity 为二值（0/1），其余维度为 0/1/2（均值聚合后为 0~2 四舍五入）
+# 1 分 = "部分满足，有不足但不致命"，2 分 = "完全满足"
+# 日常开发可用 1 作为 warning 线，CI 门禁建议用 2 确保高质量
+thresholds:
+  json_validity_min: 1            # 0=不通过 1=通过（此维度为二值）
+  factual_consistency_min: 2      # 要求完全一致，无幻觉
+  debate_quality_min: 2           # 要求论点实质、回应有效、裁判合理
+  reasoning_coherence_min: 2      # 要求数据支撑、逻辑完整、风险覆盖
+  conclusion_plausibility_min: 2  # 要求方向正确、止盈止损合理、理由充分
+
+# 评分 Prompt 长度控制（debate 节点本身不截断输出，此处仅防止 Judge prompt 过长）
+scoring:
+  debate_field_max_chars: 0       # 0=不截断，使用 debate_history 全文；>0 则每字段最多 N 字符
+  judge_report_max_chars: 0       # 0=不截断裁判报告
+
+# Operational metrics —— 成本换算表（CNY / 每百万 token）
+# 注意：此为估算价（来源 https://api-docs.deepseek.com/quick_start/pricing 第三方追踪，
+#       未计入缓存命中折扣，属上界）。请按官方实时价核对后修正。
+# provider 名与 config.llm.provider / get_llm_by_provider 中的别名一致。
+pricing:
+  deepseek-v4-pro:  { input_per_1m: 12.0, output_per_1m: 25.0 }   # TODO 核对官方价
+  deepseek-v4-flash: { input_per_1m: 1.0,  output_per_1m: 2.0 }   # 国内域名价（约）
+  deepseek:         { input_per_1m: 1.0,  output_per_1m: 2.0 }    # deepseek-chat 已是 v4-flash 别名
+  doubao:           { input_per_1m: 0.8,  output_per_1m: 2.0 }    # TODO 核对火山方舟价
+
+# 运行预算（仅作独立警示，不参与 pass/fail 判定）
+budgets:
+  total_tokens_warn: 200000       # 单 case token 超此值时在报告中提示（0=关闭）

@@ -1,0 +1,485 @@
+[
+  {
+    "case_id": "case_001_maotai_basic",
+    "stock_code": "600519",
+    "timestamp": "2026-06-15T11:41:15.300765",
+    "dry_run": true,
+    "agent_model": "deepseek-v4-pro",
+    "judge_model": "deepseek-v4-pro",
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {
+      "json_validity": {
+        "status": "scored",
+        "passed": true,
+        "value": 1,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "factual_consistency": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "debate_quality": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "reasoning_coherence": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "conclusion_plausibility": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      }
+    },
+    "total_score": 9,
+    "passed": true,
+    "case_status": "ok",
+    "metrics": {},
+    "errors": [],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ],
+    "max_score": 9,
+    "scored_dims": 5,
+    "errored_dims": 0,
+    "skipped_dims": 0
+  },
+  {
+    "case_id": "case_002_zte_factual",
+    "stock_code": "000063",
+    "timestamp": "2026-06-15T11:41:15.300895",
+    "dry_run": true,
+    "agent_model": "deepseek-v4-pro",
+    "judge_model": "deepseek-v4-pro",
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {
+      "json_validity": {
+        "status": "scored",
+        "passed": true,
+        "value": 1,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "factual_consistency": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "debate_quality": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "reasoning_coherence": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "conclusion_plausibility": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      }
+    },
+    "total_score": 9,
+    "passed": true,
+    "case_status": "ok",
+    "metrics": {},
+    "errors": [],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ],
+    "max_score": 9,
+    "scored_dims": 5,
+    "errored_dims": 0,
+    "skipped_dims": 0
+  },
+  {
+    "case_id": "case_003_tebian_debate",
+    "stock_code": "600089",
+    "timestamp": "2026-06-15T11:41:15.301012",
+    "dry_run": true,
+    "agent_model": "deepseek-v4-pro",
+    "judge_model": "deepseek-v4-pro",
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {
+      "json_validity": {
+        "status": "scored",
+        "passed": true,
+        "value": 1,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "factual_consistency": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "debate_quality": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "reasoning_coherence": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "conclusion_plausibility": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      }
+    },
+    "total_score": 9,
+    "passed": true,
+    "case_status": "ok",
+    "metrics": {},
+    "errors": [],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ],
+    "max_score": 9,
+    "scored_dims": 5,
+    "errored_dims": 0,
+    "skipped_dims": 0
+  },
+  {
+    "case_id": "case_004_medical_negative",
+    "stock_code": "300760",
+    "timestamp": "2026-06-15T11:41:15.301120",
+    "dry_run": true,
+    "agent_model": "deepseek-v4-pro",
+    "judge_model": "deepseek-v4-pro",
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {
+      "json_validity": {
+        "status": "scored",
+        "passed": true,
+        "value": 1,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "factual_consistency": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "debate_quality": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "reasoning_coherence": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "conclusion_plausibility": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      }
+    },
+    "total_score": 9,
+    "passed": true,
+    "case_status": "ok",
+    "metrics": {},
+    "errors": [],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ],
+    "max_score": 9,
+    "scored_dims": 5,
+    "errored_dims": 0,
+    "skipped_dims": 0
+  },
+  {
+    "case_id": "case_005_partial_data",
+    "stock_code": "000001",
+    "timestamp": "2026-06-15T11:41:15.301187",
+    "dry_run": true,
+    "agent_model": "deepseek-v4-pro",
+    "judge_model": "deepseek-v4-pro",
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {
+      "json_validity": {
+        "status": "scored",
+        "passed": true,
+        "value": 1,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "factual_consistency": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "debate_quality": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "reasoning_coherence": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "conclusion_plausibility": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      }
+    },
+    "total_score": 9,
+    "passed": true,
+    "case_status": "ok",
+    "metrics": {},
+    "errors": [],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ],
+    "max_score": 9,
+    "scored_dims": 5,
+    "errored_dims": 0,
+    "skipped_dims": 0
+  },
+  {
+    "case_id": "case_006_strong_bullish",
+    "stock_code": "600900",
+    "timestamp": "2026-06-15T11:41:15.301293",
+    "dry_run": true,
+    "agent_model": "deepseek-v4-pro",
+    "judge_model": "deepseek-v4-pro",
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {
+      "json_validity": {
+        "status": "scored",
+        "passed": true,
+        "value": 1,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "factual_consistency": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "debate_quality": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "reasoning_coherence": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "conclusion_plausibility": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      }
+    },
+    "total_score": 9,
+    "passed": true,
+    "case_status": "ok",
+    "metrics": {},
+    "errors": [],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ],
+    "max_score": 9,
+    "scored_dims": 5,
+    "errored_dims": 0,
+    "skipped_dims": 0
+  },
+  {
+    "case_id": "case_007_news_vs_tech",
+    "stock_code": "000630",
+    "timestamp": "2026-06-15T11:41:15.301389",
+    "dry_run": true,
+    "agent_model": "deepseek-v4-pro",
+    "judge_model": "deepseek-v4-pro",
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {
+      "json_validity": {
+        "status": "scored",
+        "passed": true,
+        "value": 1,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "factual_consistency": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "debate_quality": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "reasoning_coherence": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      },
+      "conclusion_plausibility": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "dry_run": true
+        }
+      }
+    },
+    "total_score": 9,
+    "passed": true,
+    "case_status": "ok",
+    "metrics": {},
+    "errors": [],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ],
+    "max_score": 9,
+    "scored_dims": 5,
+    "errored_dims": 0,
+    "skipped_dims": 0
+  }
+]

@@ -1,0 +1,581 @@
+[
+  {
+    "case_id": "case_001_maotai_basic",
+    "stock_code": "600519",
+    "timestamp": "2026-06-28T19:29:55.183201",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_001_maotai_basic"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_002_zte_factual",
+    "stock_code": "000063",
+    "timestamp": "2026-06-28T19:29:55.183201",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_002_zte_factual"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_003_tebian_debate",
+    "stock_code": "600089",
+    "timestamp": "2026-06-28T19:29:55.183201",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_003_tebian_debate"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_004_medical_negative",
+    "stock_code": "300760",
+    "timestamp": "2026-06-28T19:29:55.183201",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_004_medical_negative"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_005_partial_data",
+    "stock_code": "000001",
+    "timestamp": "2026-06-28T19:29:55.183201",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_005_partial_data"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_006_strong_bullish",
+    "stock_code": "300054",
+    "timestamp": "2026-06-28T19:29:55.183201",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_006_strong_bullish"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_007_news_vs_tech",
+    "stock_code": "000630",
+    "timestamp": "2026-06-28T19:29:55.183201",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_007_news_vs_tech"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_009",
+    "stock_code": "000021",
+    "timestamp": "2026-06-28T19:29:55.183201",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_009"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_010",
+    "stock_code": "000062",
+    "timestamp": "2026-06-28T19:29:55.183201",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_010"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_011",
+    "stock_code": "000333",
+    "timestamp": "2026-06-28T19:29:55.183201",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_011"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_012",
+    "stock_code": "000426",
+    "timestamp": "2026-06-28T19:29:55.183201",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_012"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_013",
+    "stock_code": "000651",
+    "timestamp": "2026-06-28T19:29:55.183201",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_013"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_014",
+    "stock_code": "000807",
+    "timestamp": "2026-06-28T19:29:55.183201",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_014"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  },
+  {
+    "case_id": "case_015",
+    "stock_code": "000933",
+    "timestamp": "2026-06-28T19:29:55.184210",
+    "dry_run": false,
+    "agent_model": "deepseek-v4-pro",
+    "judge_model": "deepseek-v4-pro",
+    "result_json": {
+      "stock_details": [
+        {
+          "name": "神火股份",
+          "code": "000933",
+          "price": "21.41",
+          "recommendation": "卖出/回避",
+          "tp": "22.27",
+          "sl": "20.00",
+          "reason": "技术面全面转空：RSI(14)仅25.25，进入超卖区但无底背离，弱势可能持续；MACD DIF -2.21与DEA -1.84死叉，绿柱放大，动能衰减；均线空头排列，MA5 22.27、MA10 23.61、MA20 25.89、MA60 29.96逐级下压。今日放量下跌，成交56,017,900股，股价21.41逼近布林下轨20.24，但下轨仍在动态下移，无可靠支撑。基本面利空密集：动力煤港口价格破800元/吨，直接冲击煤业利润；新能源挤压火电份额，压制估值；铝价下跌叠加云南产能释放，电解铝利润同比收缩。三则利空共振，未来一至两季度财报承压，市场尚未完全定价。持仓者建议趁技术性反弹至MA5 22.27附近果断离场；若跌破20.00整数关口（接近布林下轨且为心理支撑），必须无条件止损。未持币者保持观望，切勿左侧抄底。"
+        }
+      ]
+    },
+    "analysis_context": {
+      "news_summary": "针对000933（神火股份），三条核心利空新闻如下：①动力煤港口价格跌破800元/吨创年内新低（情感分值-0.90），直接冲击公司煤炭业务盈利基石，因动力煤为公司主要收入来源之一，价格破位短期将显著拖累业绩预期，利空力度最强；②新能源发电占比突破20%，火电份额持续被挤压（-0.75），虽不直接影响公司，但市场对煤炭中长期需求下滑的担忧加剧，压制估值中枢，间接利空中等偏强；③铝价下跌叠加云南产能释放导致铝板块利润环比下滑（-0.70），神火股份电解铝业务面临量增价跌双重压力，利润弹性收缩，构成直接但比煤价冲击稍弱的利空。综合来看，三则消息共振，短期对股价形成明显下行压力。",
+      "technical_view": "趋势判断：均线呈空头排列（MA5<MA10<MA20<MA60），价格持续受MA5压制，处于明确下降趋势。\n\n动量与超买超卖：RSI维持25附近，进入超卖区但尚未出现背离信号，弱势延续。MACD死叉后负值不断扩大，绿柱持续放大，暂无收敛迹象。\n\n布林通道：价格沿布林下轨运行，开口显著扩张，属典型的下降通道加速形态，未现下轨突破后的反转信号。\n\n量价配合：下跌过程中多日放量（如06-16、06-25），量增价跌，验证空头趋势有效性，未出现底量背离。\n\n波动风险：ATR约1.35，相当于股价的6%以上，短期波动率偏高。以当前21.41计，短线止损参考幅度可设在1-1.5倍ATR，即1.3-2元（约6%-9%）。\n\n综合结论：看空。均线空头压制、MACD死叉放大及放量下跌明确向下趋势，虽RSI超卖可能引发盘中反抽，但在未突破MA5或出现底背离前，下降结构难改。",
+      "judge_report": "{\n  \"verdict\": \"卖出-回避\",\n  \"confidence\": 0.85,\n  \"key_dispute\": \"\",\n  \"summary\": \"多头以RSI超卖、布林下轨及利空出尽为由看反弹，但空头指出RSI可长期钝化、布林下轨动态下移、利空对业绩影响尚未释放。技术面呈明确空头排列，放量下跌，基本面煤铝双压，下行风险远大于反弹可能。建议持仓者离场，观望者不入。\",\n  \"target_price\": \"19.0~20.0\",\n  \"reason\": \"技术面：均线空头排列、MACD死叉绿柱放大、放量下跌确认下降趋势，RSI超卖无背离，布林下轨支撑不可靠。基本面：动力煤破位、铝利润下滑等利空正在发生，未来一至两季度财报将承压，市场尚未完全定价业绩恶化。多头反弹逻辑建立在静态指标的误读上，缺乏底部结构配合。综合判定，当前风险回报严重不利，应卖出回避。\"\n}",
+      "debate_history": [
+        {
+          "round": 1,
+          "bull": "好的，各位辩友，我是本轮辩论的顶级多头分析师。在当前市场几乎一边倒地沉浸在000933神火股份的利空信息与悲观技术图表中时，我看到的却是另一番景象——一个由极端情绪和超卖信号共同酝酿的、极具爆发力的逆向投资机遇。我的核心观点是：**“利空出尽，超卖极值，均值回归的强力反弹一触即发。”** 当前的局势对该股并非百害无利，反而正在为我们提供绝佳的黄金买点。\n\n以下是我利用链式思考（CoT）推导出的核心利好因子及上涨动力：\n\n### 1. 识别关键利好因子：RSI进入深度超卖区（<30），构成技术性反弹的首要燃料\n\n*   **数据洞察：** 当前RSI(14)已触及25.25的极端低位。从历史统计规律看，RSI低于30即为超卖，跌破25则意味着进入了罕见的“技术性恐慌”区间。\n*   **上涨动力推导：**\n    *   **卖盘衰竭：** 极低的RSI值首先反映的不是趋势，而是 **“卖盘力量的阶段性极致释放”** 。当所有看到这三条利空新闻的短线筹码和不坚定的中线筹码都已抛售出局后，短期的做空动能已接近衰竭。市场上已经没有更多可卖的筹码来进一步打压股价。\n    *   **弹簧效应：** 股价如同被极限压缩的弹簧，RSI 25正是这个“极限”的量化体现。此时，哪怕只有一丝微小的边际买盘进场（如量化基金的被动超卖买入指令、价值投资者的左侧试仓），都足以引发剧烈的向上弹性。这不是趋势反转，而是对短期内过度下跌的“价格修复”，其爆发力和速度往往最快最猛。\n\n### 2. 识别关键利好因子：股价与布林下轨的极限贴合，暗含均值回归的“磁吸效应”\n\n*   **数据洞察：** 股价报收21.41元，紧贴布林带下轨（20.24元）运行，布林带开口显著扩张。这通常被解读为下跌加速，但我的解读是 **“乖离率已达极值”**。\n*   **上涨动力推导：**\n    *   **下轨支撑确认：** 股价在日内低点21.31元后收于21.41元，形成了对下轨支撑的一次成功试探。这暗示着下轨已开始提供实质性买盘，而非单纯的击穿。\n    *   **均值回归动能：** 布林带的核心逻辑是价格会围绕中轨（MA20，当前25.89元）波动。当前股价与中轨的乖离率高达-17.3%。这种偏离在统计上是不可持续的。向上的“回归”引力巨大，一旦触发，其首要目标就是向中轨进行快速修复，这本身就意味着超过20%的理论反弹空间，足以构成一次酣畅淋漓的中级行情。\n\n### 3. 识别关键利好因子：新闻面“利空出尽”与情绪面“恐慌冰点”的共振\n\n*   **事件洞察：** 你方提出的三条新闻，实则是 **“明牌利空的集中轰炸”** 。动力煤价破位、新能源挤压、铝利润下滑，这些都是已发生并被媒体充分报道的事实。\n*   **上涨动力推导：**\n    *   **利空price-in：** 今天的放量长阴（-3.65%，成交额显著），正是市场对这组利空消息的集中消化和定价。股价的下跌本身，就是吸收利空的过程。当最悲观的预期都已摆上台面并被市场交易，未来的边际消息只有可能变好，而无更坏可能。这就是“利空出尽即为利好”的核心哲学。\n    *   **情感分析的反转窗口：** 你给出的三则新闻情感分值均为强烈的负值（-0.70至-0.90），这恰恰量化了当前市场的“恐慌冰点”。极端的负面情绪历来是行情反转的领先指标。市场在极度悲观时，往往会忽略那些正在萌芽的积极因素，比如煤价接近成本线后的供给收缩预期、铝锭库存的去化拐点等。我们正站在情绪从极度悲观向正常修复的拐点上。\n\n### 综合推演：这些因子如何转化为具体而强劲的上涨动力？\n\n**第一步：触发“空头回补”与“超跌反弹”的连锁引擎。**\nRSI的深度超卖和股价紧贴下轨，会吸引两类最敏锐的资金：一是进行“均值回归”交易的量化资金，二是在高位建立空单的趋势交易者。当股价在21.41元附近企稳，并出现第一根小阳线时，量化买盘进场，空头为锁定利润会开始平仓（买入），这两股力量将瞬间点燃反弹的导火索。卖盘真空下，买盘将轻松将股价向上推升。\n\n**第二步：技术形态的自我实现，吸引技术派右侧资金。**\n反弹的第一步是股价向上突破压制许久的5日均线（22.27元）。一旦成功站上，将被大量技术型交易者视为短期下降趋势结束的信号，从而吸引首批右侧资金入场。这会形成“股价上涨 -> 技术信号改善 -> 吸引更多买盘 -> 股价进一步上涨”的正反馈循环。\n\n**第三步：向布林中轨（MA20）的估值修复成为核心吸引目标。**\n一旦反弹确立，其最明确的“价值磁石”就是25.89元的布林带中轨。这个接近20%的修复空间，足以支撑一次极具盈利效应的波段行情。这个过程中，市场对神火股份的叙事逻辑，将从对“煤炭、铝业双杀”的恐惧，逐步转向对“高分红、低估值资源股”的价值再发现。\n\n**总结：**\n对方辩友，你们看到的是三则利空新闻和一片向下的技术指标。而我看到的，是**卖盘枯竭后的技术性底部**，是**统计规律上必然发生的均值回归**，更是**市场情绪钟摆从极度悲观向正常回摆的绝佳套利窗口**。此时，最大的风险已非下跌，而是踏空这一触即发的修复性行情。在当前这一特定局势下，潜在的回报已远高于继续下行的风险，此即为对该股最有利之局。\n\n我的陈述完毕。",
+          "bear": "好的，各位。作为本轮辩论的风险分析师，我的职责是拨开对方描绘的绚丽反弹图景，仔细审视其根基是否牢固。对方辩友的核心论点建立在“超卖”、“均值回归”与“利空出尽”之上，听起来逻辑自洽，但实则是对风险的低估和对市场残酷性的误判。我将逐一剖析其论点中的脆弱之处，并揭示为何当前对000933神火股份而言，是一场风险远大于机遇的困局。\n\n---\n\n### 一、系统性质疑与反驳：对方核心逻辑的三大谬误\n\n**1. 驳“RSI超卖必然引发强力反弹”：技术指标在趋势面前的无力感**\n\n对方辩友将RSI=25视作反弹的“首要燃料”，却犯了一个新手常犯的错误：**将可能性等同于必然性，将必要不充分条件当作充要条件。**\n*   **超卖陷阱：** 在一个由强烈基本面利空驱动的下跌趋势中，RSI可以长期在超卖区（20-30）钝化，而不产生任何有意义的反弹。对方所谓的“卖盘衰竭”、“弹簧效应”，在持续的利空压制下，只会演变为“下跌中继”。当前的RSI(25.25)并非反转信号，而是**弱势强化的确认**。它告诉我们，市场的买盘极度匮乏，以至于很小的卖单就能将股价大幅压低。这恰恰是风险最高的阶段，而非安全的“黄金买点”。\n*   **缺少关键条件：** 真正的趋势反转需要技术指标的**底背离**——即股价创新低，但RSI不创新低。而我们的数据显示，股价正持续创下新低，RSI同步下行，无任何背离迹象。此时谈论反弹，无异于在飞刀下落时徒手去接，猜的是落点，赌的是运气。对方辩友的逻辑，是用一个模糊的统计规律，去对抗一个清晰、强劲的即时趋势，这是极其危险的。\n\n**2. 驳“布林下轨贴合即买入，均值回归收益可观”：对通道理论的静态误用**\n\n对方辩友认为股价紧贴布林下轨是“乖离率极值”，并兴奋于向中轨（25.89元）20%的“理论反弹空间”。这完全是对布林带动态特性的误解。\n*   **下轨不是支撑，而是下跌通道的边界：** 在一个开口扩张的下降通道中，布林下轨会随着股价下跌**同步下移**。今天的“下轨支撑”21.41元，在下周就可能变成20元、甚至18元。对方所说的一次“成功试探”，在放量下跌的背景下，更可能是一次**下跌中继的确认**，而不是买入的集结号。\n*   **“均值回归”的锚点在下沉：** 对方觊觎的25.89元中轨，并非静止的磁石。随着时间推移，20日均线（中轨）会因包含了更多的下跌价格而加速向下移动。等到股价真的反弹时，中轨可能已降至24元甚至更低。更重要的是，在基本面恶化时，市场完全有理由给予其更低的中枢定价，过去的中轨区间不构成未来的回归目标。对方的“理论反弹空间”，建立在一个即将消失的静态幻影之上。\n\n**3. 驳“利空出尽是利好”：混淆了“已知的利空”与“正在恶化的基本面”**\n\n这是本轮辩论中最致命、最具迷惑性的论点。对方将三条明确的利空新闻，定性为“price-in”的明牌，并由此推出“未来只会变好”的乐观结论。\n*   **“已知”不等于“已结束”：** 动力煤价**刚**跌破年内新低，新能源挤压**正在**发生，铝利润**正在**环比下滑。这些都是现在进行时，其对上市公司**未来一至两个季度财报的伤害尚未体现**。市场今天在消化新闻情绪，未来几个月将在冰冷的财报数字中被迫不断下修业绩预期。这并非利空出尽，而是利空对实体经济影响的**开始释放**。\n*   **忽视利空的自我强化效应：** 对方忽略了“价格下跌-供给收缩”这个逻辑链的时滞与不确定性。煤价跌破成本线，确实可能引发未来供给收缩，但**远水不解近渴**。在短期到中期，价格低迷将持续侵蚀神火股份的核心利润。最坏的情况尚未到来，当下股价反映的只是对“坏消息”的定价，而非对“坏业绩”的完全定价。\n*   **情感指数的误用：** 对方用-0.90的情感分值论证“恐慌冰点”，但这恰恰量化了当前卖压的强度。在一个趋势市场中，极端的负面情绪可以维持很久，并能从极端走向更极端，这不构成所谓的“反转窗口”，而更像是趋势的加速器。\n\n### 二、 风险矩阵：为何下行风险远大于潜在反弹\n\n对方构建的三步反弹场景，每一步都建立在最乐观的假设之上，而真实世界的剧本大概率是另一番景象：\n\n*   **对方假设的第一步：空头回补与量化买盘触发反弹。**\n    **风险现实：** 考虑到核心业务煤炭和电解铝双双面临利润下滑的直接冲击，之前持仓的机构（如以基本面为锚的公募基金）的减仓压力巨大。其带来的卖盘将轻松压倒任何短期空头回补和均值回归策略的量化买盘。在明确的利空趋势下，聪明的量化策略不会轻易尝试接飞刀式的“均值回归”，而是会加剧趋势跟踪。\n\n*   **对方假设的第二步：站上5日线，吸引右侧资金。**\n    **风险现实：** 在A股，真正的右侧资金进场需要看到底部结构的完成（双底、头肩底等），而绝非一根站上5日线的小阳线。当前，5日线（22.27元）正以陡峭斜率下压，即使股价盘中反抽触及，也极大概率被这条下降均线死死按住，形成教科书式的 **“反弹到均线即是卖点”** ，从而吸引新的空头加入，加速下跌。\n\n*   **对方假设的第三步：向中轨进行20%的估值修复。**\n    **风险现实：** 带动这波行情需要全新的、强有力的叙事逻辑（如“高分红、低估值”）。但值得注意的是，在盈利前景急速恶化时，过往的高分红承诺可能动摇，低的市盈率会因盈利（分母）下滑而迅速升高。所谓的“低估值”陷阱，正是为这种情景准备的。\n\n### 结论\n\n综合来看，对方辩友的整个论证，是用充满了希望的技术术语和哲学思辨，构建起了一座脆弱的沙堡，其直接无视了来自宏观环境、行业变革和公司自身基本面正在急剧恶化的三重巨浪。\n\n当前技术面给出的综合信号是 **“看空”** ，风险级别为 **“高”** 。价格正运行在放量下跌的明确下降通道中。我们看不到卖盘衰竭的可靠证据，只看到买盘匮乏的残酷现实；我们看不到利空出尽的曙光，只看到利空向财报传导的漫长黑夜才刚刚开始。此时买入，绝非拥抱机遇，而是主动拥抱了巨大的、可预见的本金折损风险。\n\n我的陈述完毕。",
+          "key_dispute": "",
+          "summary": "多头以RSI超卖、布林下轨及利空出尽为由看反弹，但空头指出RSI可长期钝化、布林下轨动态下移、利空对业绩影响尚未释放。技术面呈明确空头排列，放量下跌，基本面煤铝双压，下行风险远大于反弹可能。建议持仓者离场，观望者不入。"
+        }
+      ]
+    },
+    "trace": [
+      {
+        "event_type": "ai_status",
+        "payload_summary": "正在分析新闻热点",
+        "timestamp_ms": 1782624490155
+      },
+      {
+        "event_type": "ai_chunk",
+        "payload_summary": "【新闻热点】\n针对000933（神火股份），三条核心利空新闻如下：①动力煤港口价格跌破800元/吨创年内新低（情感分值-0.90），直接冲击公司煤炭业务盈利基石，因动力煤为公司主要收入来源之一，价格破位短期将显著拖累业绩预期，利空力度最强；②新能源发电占比突破20%，火电份额持续被挤压（-0.75），虽不直接影响公司，但市场对煤炭中长期需求下滑的担忧加剧，压制估值中枢，间接利空中等偏强；③铝价下跌叠加云南产能释放导致铝板块利润环比下滑（-0.70），神火股份电解铝业务面临量增价跌双重压力，利润弹性收缩，构成直接但比煤价冲击稍弱的利空。综合来看，三则消息共振，短期对股价形成明显下行压力。\n\n",
+        "timestamp_ms": 1782624490155
+      },
+      {
+        "event_type": "ai_status",
+        "payload_summary": "正在进行技术面分析",
+        "timestamp_ms": 1782624504551
+      },
+      {
+        "event_type": "ai_chunk",
+        "payload_summary": "【技术面分析】\n趋势判断：均线呈空头排列（MA5<MA10<MA20<MA60），价格持续受MA5压制，处于明确下降趋势。\n\n动量与超买超卖：RSI维持25附近，进入超卖区但尚未出现背离信号，弱势延续。MACD死叉后负值不断扩大，绿柱持续放大，暂无收敛迹象。\n\n布林通道：价格沿布林下轨运行，开口显著扩张，属典型的下降通道加速形态，未现下轨突破后的反转信号。\n\n量价配合：下跌过程中多日放量（如06-16、06-25），量增价跌，验证空头趋势有效性，未出现底量背离。\n\n波动风险：ATR约1.35，相当于股价的6%以上，短期波动率偏高。以当前21.41计，短线止损参考幅度可设在1-1.5倍ATR，即...",
+        "timestamp_ms": 1782624504551
+      },
+      {
+        "event_type": "ai_status",
+        "payload_summary": "第1轮：正在分析上涨动力",
+        "timestamp_ms": 1782624535462
+      },
+      {
+        "event_type": "ai_chunk",
+        "payload_summary": "【第1轮 多头观点】\n好的，各位辩友，我是本轮辩论的顶级多头分析师。在当前市场几乎一边倒地沉浸在000933神火股份的利空信息与悲观技术图表中时，我看到的却是另一番景象——一个由极端情绪和超卖信号共同酝酿的、极具爆发力的逆向投资机遇。我的核心观点是：**“利空出尽，超卖极值，均值回归的强力反弹一触即发。”** 当前的局势对该股并非百害无利，反而正在为我们提供绝佳的黄金买点。\n\n以下是我利用链式思考（CoT）推导出的核心利好因子及上涨动力：\n\n### 1. 识别关键利好因子：RSI进入深度超卖区（<30），构成技术性反弹的首要燃料\n\n*   **数据洞察：** 当前RSI(14)已触及25.25...",
+        "timestamp_ms": 1782624535462
+      },
+      {
+        "event_type": "ai_status",
+        "payload_summary": "第1轮：正在分析下跌风险",
+        "timestamp_ms": 1782624569170
+      },
+      {
+        "event_type": "ai_chunk",
+        "payload_summary": "【第1轮 空头观点】\n好的，各位。作为本轮辩论的风险分析师，我的职责是拨开对方描绘的绚丽反弹图景，仔细审视其根基是否牢固。对方辩友的核心论点建立在“超卖”、“均值回归”与“利空出尽”之上，听起来逻辑自洽，但实则是对风险的低估和对市场残酷性的误判。我将逐一剖析其论点中的脆弱之处，并揭示为何当前对000933神火股份而言，是一场风险远大于机遇的困局。\n\n---\n\n### 一、系统性质疑与反驳：对方核心逻辑的三大谬误\n\n**1. 驳“RSI超卖必然引发强力反弹”：技术指标在趋势面前的无力感**\n\n对方辩友将RSI=25视作反弹的“首要燃料”，却犯了一个新手常犯的错误：**将可能性等同于必然性，将必要...",
+        "timestamp_ms": 1782624569170
+      },
+      {
+        "event_type": "ai_status",
+        "payload_summary": "第1轮裁判：已给出终裁",
+        "timestamp_ms": 1782624586771
+      },
+      {
+        "event_type": "ai_chunk",
+        "payload_summary": "【终裁（第1轮）】\n{\n  \"verdict\": \"卖出-回避\",\n  \"confidence\": 0.85,\n  \"key_dispute\": \"\",\n  \"summary\": \"多头以RSI超卖、布林下轨及利空出尽为由看反弹，但空头指出RSI可长期钝化、布林下轨动态下移、利空对业绩影响尚未释放。技术面呈明确空头排列，放量下跌，基本面煤铝双压，下行风险远大于反弹可能。建议持仓者离场，观望者不入。\",\n  \"target_price\": \"19.0~20.0\",\n  \"reason\": \"技术面：均线空头排列、MACD死叉绿柱放大、放量下跌确认下降趋势，RSI超卖无背离，布林下轨支撑不可靠。基...",
+        "timestamp_ms": 1782624586771
+      },
+      {
+        "event_type": "ai_finish",
+        "payload_summary": "recommendation=卖出/回避",
+        "timestamp_ms": 1782624603922
+      }
+    ],
+    "scores": {
+      "json_validity": {
+        "passed": true,
+        "value": 1,
+        "details": {
+          "parse_ok": true,
+          "has_stock_details": true,
+          "item_count": 1,
+          "field_issues": [],
+          "type_issues": []
+        },
+        "status": "scored"
+      },
+      "factual_consistency": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "static": {
+            "static_passed": true,
+            "issues": [],
+            "indicators_checked": [
+              "price",
+              "rsi",
+              "macd",
+              "macd_signal",
+              "macd_hist",
+              "atr",
+              "ma5",
+              "ma10",
+              "ma20",
+              "ma60",
+              "boll_upper",
+              "boll_middle",
+              "boll_lower",
+              "volume",
+              "open",
+              "high",
+              "low",
+              "close"
+            ]
+          },
+          "llm_audit": {
+            "llm_score": 2,
+            "llm_issues": [],
+            "llm_evidence": [
+              "报告引用价格21.41、成交量56,017,900股、RSI 25.25、MACD DIF -2.21、DEA -1.84、均线MA5 22.27、MA10 23.61、MA20 25.89、MA60 29.96、布林下轨20.24等均与recent_analysis数据一致，基本面利空描述与realtime_news及scored_news完全吻合，止盈止损为基于技术的合理推断，未发现捏造。"
+            ]
+          }
+        }
+      },
+      "debate_quality": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "substance_score": 2,
+          "rebuttal_score": 1,
+          "judge_score": 2,
+          "substance_reason": "多头引用RSI=25.25、股价与布林下轨数据、新闻情感分数等具体指标，空头同样基于技术指标、基本面数据和逻辑展开反驳，双方均提供了有数据支撑的实质论点。",
+          "rebuttal_reason": "空头明确针对多头提出的RSI超卖、布林下轨磁吸、利空出尽三个核心论点进行了逐条反驳，但由于辩论只有一轮，多头没有机会再对空头进行回应，故虽有一方回应，却未形成双向交锋。",
+          "judge_reason": "裁判准确概括了多空双方的分歧，从技术面和基本面给出了卖出回避的裁决，并与辩论中提出的观点和数据相符，理由充分合理。",
+          "evidence": [
+            "当前RSI(14)已触及25.25的极端低位。",
+            "在一个由强烈基本面利空驱动的下跌趋势中，RSI可以长期在超卖区（20-30）钝化，而不产生任何有意义的反弹。",
+            "多头以RSI超卖、布林下轨及利空出尽为由看反弹，但空头指出RSI可长期钝化、布林下轨动态下移、利空对业绩影响尚未释放。技术面呈明确空头排列，放量下跌，基本面煤铝双压，下行风险远大于反弹可能。"
+          ],
+          "truncation": {
+            "max_field_chars": 0,
+            "judge_report_max_chars": 0
+          }
+        }
+      },
+      "reasoning_coherence": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "data_support_score": 1,
+          "logic_chain_score": 2,
+          "risk_coverage_score": 2,
+          "data_support_reason": "最终报告大部分主张均有fixture数据或分析过程支撑，但“今日放量下跌”与fixture数据矛盾（今日成交量56,017,900股低于5日均量62,497,740股，实际为缩量下跌），分析过程中也未提及今日放量，该主张缺乏数据支撑。",
+          "logic_chain_reason": "分析过程依次提供了新闻摘要、技术面分析、多空辩论与裁决，最终报告将其整合为统一建议，清晰展示了“数据→技术分析→多空辩论→裁决→最终建议”的推理链条，无明显跳跃或断裂。",
+          "risk_coverage_reason": "分析过程的多空辩论已涵盖多头（RSI超卖、布林下轨支撑、利空出尽）与空头（趋势持续、均线压制、业绩承压）的关键风险，最终报告通过给出反弹离场、破位止损、禁止抄底等具体操作建议，明确提示了下行风险及可能出现的震荡波动，未遗漏重大风险因素。",
+          "missing_risks": [],
+          "evidence": [
+            "技术面：均线呈空头排列（MA5<MA10<MA20<MA60），价格持续受MA5压制，处于明确下降趋势。",
+            "MACD死叉后负值不断扩大，绿柱持续放大，暂无收敛迹象。",
+            "价格沿布林下轨运行，开口显著扩张，属典型的下降通道加速形态，未现下轨突破后的反转信号。",
+            "虽RSI超卖可能引发盘中反抽，但在未突破MA5或出现底背离前，下降结构难改。",
+            "动力煤港口价格跌破800元/吨创年内新低...直接冲击公司煤炭业务盈利基石...铝价下跌叠加云南产能释放导致铝板块利润环比下滑...三则消息共振，短期对股价形成明显下行压力。",
+            "多头以RSI超卖、布林下轨及利空出尽为由看反弹，但空头指出RSI可长期钝化、布林下轨动态下移、利空对业绩影响尚未释放。"
+          ]
+        }
+      },
+      "conclusion_plausibility": {
+        "status": "scored",
+        "passed": true,
+        "value": 2,
+        "details": {
+          "direction_score": 2,
+          "tp_sl_score": 2,
+          "reason_score": 2,
+          "direction_reason": "结论为卖出/回避，与给定的技术面空头信号（RSI超卖但无背离、MACD死叉放大、放量下跌、均线空头排列）及基本面利空完全一致，没有反向信号被忽略，推荐方向正确。",
+          "tp_sl_reason": "止盈22.27对应MA5均线，止损20.00对应布林下轨及心理整数关口，均有明确技术依据；且TP(22.27) > 现价(21.41) > SL(20.00)，符合A股散户卖出场景（盼涨怕跌）的正确止盈止损结构，幅度处于ATR建议的6%-9%范围内，合理。",
+          "reason_quality_reason": "理由引用了RSI、MACD、均线、布林通道、量价关系等具体技术指标数值，并详述了动力煤破位、铝价下跌等基本面利空，逻辑清晰，与裁判报告结论一致，说服力强。",
+          "overall_assessment": "结论完全符合当前弱势行情，卖出建议及止盈止损设置均基于扎实的技术依据，无任何逻辑矛盾，是一份高质量的看空报告。"
+        }
+      }
+    },
+    "total_score": 9,
+    "passed": true,
+    "case_status": "ok",
+    "metrics": {
+      "duration_s": 124.7,
+      "debate_rounds": 1,
+      "model": "deepseek-v4-pro",
+      "llm_calls": 6,
+      "prompt_tokens": 19625,
+      "completion_tokens": 8045,
+      "total_tokens": 27670,
+      "est_cost_cny": 0.4366
+    },
+    "errors": [],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ],
+    "duration_s": 124.7,
+    "rescore_from": "2026-06-28T13:27:59.244399",
+    "max_score": 9,
+    "scored_dims": 5,
+    "errored_dims": 0,
+    "skipped_dims": 0
+  },
+  {
+    "case_id": "case_016",
+    "stock_code": "002129",
+    "timestamp": "2026-06-28T19:31:36.275209",
+    "dry_run": false,
+    "result_json": null,
+    "analysis_context": {},
+    "trace": [],
+    "scores": {},
+    "total_score": 0,
+    "max_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {},
+    "errors": [
+      "结果文件中未找到 case: case_016"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ]
+  }
+]

@@ -1,0 +1,44 @@
+# 跨模型对比实验：doubao (豆包) agent + deepseek-v4-pro judge
+# =====================================
+# 目的：对比豆包 vs deepseek-v4-pro 在 A 股 agent 场景下的表现差异
+# 固定 judge=deepseek-v4-pro 保证评分尺子不变
+
+# LLM 配置（Agent 用豆包）
+llm:
+  provider: "doubao"              # 豆包 seed-2-0-pro
+  temperature: 0.5
+
+# Judge 配置（固定 deepseek-v4-pro，与 P0 基线一致）
+judge:
+  provider: "deepseek-v4-pro"     # 评分模型不变，保证公平对比
+  temperature: 0.1                # 评分时低温度提高一致性
+
+# 评测运行配置
+run:
+  max_debate_rounds: 3
+  timeout_per_case_seconds: 2000   # 单个 case 最大运行时间
+  results_dir: "results"
+
+# 评分阈值（与 P0 基线一致：reasoning 已校准为 1）
+thresholds:
+  json_validity_min: 1            # 0=不通过 1=通过（此维度为二值）
+  factual_consistency_min: 2      # 要求完全一致，无幻觉
+  debate_quality_min: 2           # 要求论点实质、回应有效、裁判合理
+  reasoning_coherence_min: 1      # 1=推理基本连贯，2=完美
+  conclusion_plausibility_min: 2  # 要求方向正确、止盈止损合理、理由充分
+
+# 评分 Prompt 长度控制（debate 节点本身不截断输出，此处仅防止 Judge prompt 过长）
+scoring:
+  debate_field_max_chars: 0       # 0=不截断，使用 debate_history 全文；>0 则每字段最多 N 字符
+  judge_report_max_chars: 0       # 0=不截断裁判报告
+
+# Operational metrics —— 成本换算表（CNY / 每百万 token）
+pricing:
+  deepseek-v4-pro:  { input_per_1m: 12.0, output_per_1m: 25.0 }
+  deepseek-v4-flash: { input_per_1m: 1.0,  output_per_1m: 2.0 }
+  deepseek:         { input_per_1m: 1.0,  output_per_1m: 2.0 }
+  doubao:           { input_per_1m: 0.8,  output_per_1m: 2.0 }
+
+# 运行预算（仅作独立警示，不参与 pass/fail 判定）
+budgets:
+  total_tokens_warn: 200000       # 单 case token 超此值时在报告中提示（0=关闭）

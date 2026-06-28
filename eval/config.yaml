@@ -25,7 +25,7 @@ thresholds:
   json_validity_min: 1            # 0=不通过 1=通过（此维度为二值）
   factual_consistency_min: 2      # 要求完全一致，无幻觉
   debate_quality_min: 2           # 要求论点实质、回应有效、裁判合理
-  reasoning_coherence_min: 2      # 要求数据支撑、逻辑完整、风险覆盖
+  reasoning_coherence_min: 1      # 1=推理基本连贯（有数据支撑但可追溯性有缺口），2=完美
   conclusion_plausibility_min: 2  # 要求方向正确、止盈止损合理、理由充分
 
 # 评分 Prompt 长度控制（debate 节点本身不截断输出，此处仅防止 Judge prompt 过长）

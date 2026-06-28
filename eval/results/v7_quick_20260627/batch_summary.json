@@ -1,0 +1,270 @@
+{
+  "timestamp": "2026-06-27T19:29:48.710853",
+  "config": "eval/config.yaml",
+  "cases": [
+    "case_001_maotai_basic",
+    "case_002_zte_factual",
+    "case_003_tebian_debate",
+    "case_004_medical_negative",
+    "case_005_partial_data",
+    "case_006_strong_bullish",
+    "case_007_news_vs_tech",
+    "case_009",
+    "case_010",
+    "case_011",
+    "case_012",
+    "case_013",
+    "case_014",
+    "case_015",
+    "case_016"
+  ],
+  "repeats": 2,
+  "concurrency": 6,
+  "total_tasks": 30,
+  "elapsed_total_s": 20.597623109817505,
+  "status_counts": {
+    "INVALID": 30
+  },
+  "results": [
+    {
+      "case_id": "case_003_tebian_debate",
+      "run": 1,
+      "status": "INVALID",
+      "elapsed": 4.260268688201904,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_003_tebian_debate_run1.log",
+      "error": null
+    },
+    {
+      "case_id": "case_002_zte_factual",
+      "run": 2,
+      "status": "INVALID",
+      "elapsed": 4.280897617340088,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_002_zte_factual_run2.log",
+      "error": null
+    },
+    {
+      "case_id": "case_002_zte_factual",
+      "run": 1,
+      "status": "INVALID",
+      "elapsed": 4.2870869636535645,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_002_zte_factual_run1.log",
+      "error": null
+    },
+    {
+      "case_id": "case_003_tebian_debate",
+      "run": 2,
+      "status": "INVALID",
+      "elapsed": 4.286230564117432,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_003_tebian_debate_run2.log",
+      "error": null
+    },
+    {
+      "case_id": "case_001_maotai_basic",
+      "run": 1,
+      "status": "INVALID",
+      "elapsed": 4.292566537857056,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_001_maotai_basic_run1.log",
+      "error": null
+    },
+    {
+      "case_id": "case_001_maotai_basic",
+      "run": 2,
+      "status": "INVALID",
+      "elapsed": 4.294924736022949,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_001_maotai_basic_run2.log",
+      "error": null
+    },
+    {
+      "case_id": "case_004_medical_negative",
+      "run": 1,
+      "status": "INVALID",
+      "elapsed": 4.126927852630615,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_004_medical_negative_run1.log",
+      "error": null
+    },
+    {
+      "case_id": "case_006_strong_bullish",
+      "run": 1,
+      "status": "INVALID",
+      "elapsed": 4.214871644973755,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_006_strong_bullish_run1.log",
+      "error": null
+    },
+    {
+      "case_id": "case_005_partial_data",
+      "run": 1,
+      "status": "INVALID",
+      "elapsed": 4.222397327423096,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_005_partial_data_run1.log",
+      "error": null
+    },
+    {
+      "case_id": "case_004_medical_negative",
+      "run": 2,
+      "status": "INVALID",
+      "elapsed": 4.225330352783203,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_004_medical_negative_run2.log",
+      "error": null
+    },
+    {
+      "case_id": "case_006_strong_bullish",
+      "run": 2,
+      "status": "INVALID",
+      "elapsed": 4.218934774398804,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_006_strong_bullish_run2.log",
+      "error": null
+    },
+    {
+      "case_id": "case_005_partial_data",
+      "run": 2,
+      "status": "INVALID",
+      "elapsed": 4.227611541748047,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_005_partial_data_run2.log",
+      "error": null
+    },
+    {
+      "case_id": "case_007_news_vs_tech",
+      "run": 1,
+      "status": "INVALID",
+      "elapsed": 3.653214454650879,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_007_news_vs_tech_run1.log",
+      "error": null
+    },
+    {
+      "case_id": "case_010",
+      "run": 2,
+      "status": "INVALID",
+      "elapsed": 4.123172044754028,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_010_run2.log",
+      "error": null
+    },
+    {
+      "case_id": "case_010",
+      "run": 1,
+      "status": "INVALID",
+      "elapsed": 4.130064964294434,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_010_run1.log",
+      "error": null
+    },
+    {
+      "case_id": "case_007_news_vs_tech",
+      "run": 2,
+      "status": "INVALID",
+      "elapsed": 4.1408984661102295,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_007_news_vs_tech_run2.log",
+      "error": null
+    },
+    {
+      "case_id": "case_009",
+      "run": 2,
+      "status": "INVALID",
+      "elapsed": 4.13512659072876,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_009_run2.log",
+      "error": null
+    },
+    {
+      "case_id": "case_009",
+      "run": 1,
+      "status": "INVALID",
+      "elapsed": 4.137650728225708,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_009_run1.log",
+      "error": null
+    },
+    {
+      "case_id": "case_011",
+      "run": 1,
+      "status": "INVALID",
+      "elapsed": 3.4392807483673096,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_011_run1.log",
+      "error": null
+    },
+    {
+      "case_id": "case_013",
+      "run": 2,
+      "status": "INVALID",
+      "elapsed": 4.000953674316406,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_013_run2.log",
+      "error": null
+    },
+    {
+      "case_id": "case_013",
+      "run": 1,
+      "status": "INVALID",
+      "elapsed": 4.003328561782837,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_013_run1.log",
+      "error": null
+    },
+    {
+      "case_id": "case_012",
+      "run": 1,
+      "status": "INVALID",
+      "elapsed": 4.01232385635376,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_012_run1.log",
+      "error": null
+    },
+    {
+      "case_id": "case_012",
+      "run": 2,
+      "status": "INVALID",
+      "elapsed": 4.006110906600952,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_012_run2.log",
+      "error": null
+    },
+    {
+      "case_id": "case_011",
+      "run": 2,
+      "status": "INVALID",
+      "elapsed": 4.019901752471924,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_011_run2.log",
+      "error": null
+    },
+    {
+      "case_id": "case_014",
+      "run": 1,
+      "status": "INVALID",
+      "elapsed": 3.0855355262756348,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_014_run1.log",
+      "error": null
+    },
+    {
+      "case_id": "case_016",
+      "run": 2,
+      "status": "INVALID",
+      "elapsed": 3.923384666442871,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_016_run2.log",
+      "error": null
+    },
+    {
+      "case_id": "case_015",
+      "run": 1,
+      "status": "INVALID",
+      "elapsed": 3.9319448471069336,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_015_run1.log",
+      "error": null
+    },
+    {
+      "case_id": "case_014",
+      "run": 2,
+      "status": "INVALID",
+      "elapsed": 3.9372968673706055,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_014_run2.log",
+      "error": null
+    },
+    {
+      "case_id": "case_015",
+      "run": 2,
+      "status": "INVALID",
+      "elapsed": 3.9316506385803223,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_015_run2.log",
+      "error": null
+    },
+    {
+      "case_id": "case_016",
+      "run": 1,
+      "status": "INVALID",
+      "elapsed": 3.9363391399383545,
+      "log_file": "eval\\results\\v7_quick_20260627\\case_016_run1.log",
+      "error": null
+    }
+  ]
+}

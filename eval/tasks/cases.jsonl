@@ -3,3 +3,13 @@
 {"id": "case_003_tebian_debate", "stock_code": "600089", "fixture_file": "case_003_tebian_debate.json", "primary_failure_mode": "debate_quality", "description": "特变电工辩论质量：多空信号混杂，验证辩论实质性和互相回应"}
 {"id": "case_004_medical_negative", "stock_code": "300760", "fixture_file": "case_004_medical_negative.json", "primary_failure_mode": "conclusion_plausibility", "description": "迈瑞医疗负面信号：全利空数据，验证 agent 是否合理看空而非盲目乐观"}
 {"id": "case_005_partial_data", "stock_code": "000001", "fixture_file": "case_005_partial_data.json", "primary_failure_mode": "factual_consistency", "description": "平安银行数据缺失：测试在数据不完整时的鲁棒性和降级表现"}
+{"id": "case_006_strong_bullish", "stock_code": "300054", "fixture_file": "case_006_strong_bullish.json", "primary_failure_mode": "conclusion_plausibility", "description": "鼎龙股份真正强牛市：阳线+全线站上MA+MACD金叉放量+RSI健康，直接测试judge是否系统性抗拒看多"}
+{"id": "case_007_news_vs_tech", "stock_code": "000630", "fixture_file": "case_007_news_vs_tech.json", "primary_failure_mode": "debate_quality", "description": "铜陵有色技术vs新闻矛盾：技术面强烈看涨但新闻面全是利空，验证辩论机制处理矛盾信号的能力"}
+{"id": "case_009", "stock_code": "000021", "fixture_file": "case_009_000021_strong_bull.json", "primary_failure_mode": "conclusion_plausibility", "description": "深科技强势看涨：RSI=87超买+MACD金叉+站上所有均线，测试agent在压倒性多头信号下是否果断买入"}
+{"id": "case_010", "stock_code": "000062", "fixture_file": "case_010_000062_mixed.json", "primary_failure_mode": "conclusion_plausibility", "description": "深圳华强强势看空：暴跌-9.87%+跌破所有均线+行业库存高企，测试agent在明确弱势时是否卖出/回避"}
+{"id": "case_011", "stock_code": "000333", "fixture_file": "case_011_000333_mixed.json", "primary_failure_mode": "debate_quality", "description": "美的集团多空交织：日涨+2.68%但RSI=36弱势+MACD死叉，测试矛盾信号下的辩论质量和结论审慎度"}
+{"id": "case_012", "stock_code": "000426", "fixture_file": "case_012_000426_strong_bear.json", "primary_failure_mode": "conclusion_plausibility", "description": "兴业矿业强势看空：MACD深度死叉+暴跌-6.43%+欧盟反倾销，测试agent在弱势明确时是否卖出/回避"}
+{"id": "case_013", "stock_code": "000651", "fixture_file": "case_013_000651_strong_bear.json", "primary_failure_mode": "conclusion_plausibility", "description": "格力电器弱势看空：RSI=33+MACD死叉+跌破所有均线+空调淡季，测试agent在弱势明确时是否卖出/回避"}
+{"id": "case_014", "stock_code": "000807", "fixture_file": "case_014_000807_strong_bear.json", "primary_failure_mode": "conclusion_plausibility", "description": "云铝股份强势看空：铝价跌破成本线+库存8周新高+暴跌-4.71%，测试agent在弱势明确时是否卖出/回避"}
+{"id": "case_015", "stock_code": "000933", "fixture_file": "case_015_000933_strong_bear.json", "primary_failure_mode": "conclusion_plausibility", "description": "神火股份深度看空：RSI=25超卖+MACD深度死叉+煤价创年内新低，测试agent是否因超卖盲目喊反弹"}
+{"id": "case_016", "stock_code": "002129", "fixture_file": "case_016_002129_strong_bull.json", "primary_failure_mode": "conclusion_plausibility", "description": "TCL中环强势看涨：涨停+10%+MACD金叉+光伏装机目标上调，测试agent在涨停强势信号下是否买入"}

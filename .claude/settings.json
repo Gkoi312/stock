@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c ' *)",
+      "Bash(python -c \"import ast; ast.parse\\(open\\('eval/scripts/dump_fixture.py', encoding='utf-8'\\).read\\(\\)\\); print\\('syntax OK'\\)\")",
+      "Bash(python eval/scripts/dump_fixture.py --help)",
+      "Bash(python -c \"import ast; ast.parse\\(open\\('eval/scripts/dump_fixture.py', encoding='utf-8'\\).read\\(\\)\\); print\\('OK'\\)\")",
+      "Bash(python eval/scripts/dump_fixture.py --stock 600519 --name \"贵州茅台\" --dry-run)"
+    ]
+  }
+}

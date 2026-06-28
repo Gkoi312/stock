@@ -1,0 +1,85 @@
+[
+  {
+    "case_id": "case_007_news_vs_tech",
+    "stock_code": "000630",
+    "timestamp": "2026-06-15T11:44:57.249986",
+    "dry_run": false,
+    "agent_model": "deepseek-v4-pro",
+    "judge_model": "deepseek-v4-pro",
+    "result_json": null,
+    "analysis_context": {
+      "error": "module 'src.agents.nodes' has no attribute 'news_collector'"
+    },
+    "trace": [],
+    "scores": {
+      "json_validity": {
+        "status": "skipped",
+        "passed": null,
+        "value": null,
+        "details": {
+          "error": "agent 未成功产出，跳过评分"
+        }
+      },
+      "factual_consistency": {
+        "status": "skipped",
+        "passed": null,
+        "value": null,
+        "details": {
+          "error": "agent 未成功产出，跳过评分"
+        }
+      },
+      "debate_quality": {
+        "status": "skipped",
+        "passed": null,
+        "value": null,
+        "details": {
+          "error": "agent 未成功产出，跳过评分"
+        }
+      },
+      "reasoning_coherence": {
+        "status": "skipped",
+        "passed": null,
+        "value": null,
+        "details": {
+          "error": "agent 未成功产出，跳过评分"
+        }
+      },
+      "conclusion_plausibility": {
+        "status": "skipped",
+        "passed": null,
+        "value": null,
+        "details": {
+          "error": "agent 未成功产出，跳过评分"
+        }
+      }
+    },
+    "total_score": 0,
+    "passed": null,
+    "case_status": "agent_error",
+    "metrics": {
+      "duration_s": 0.2,
+      "debate_rounds": 0,
+      "model": "deepseek-v4-pro",
+      "llm_calls": 0,
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "est_cost_cny": 0.0
+    },
+    "errors": [
+      "Agent 运行异常: module 'src.agents.nodes' has no attribute 'news_collector'"
+    ],
+    "dimensions_run": [
+      "json_validity",
+      "factual_consistency",
+      "debate_quality",
+      "reasoning_coherence",
+      "conclusion_plausibility"
+    ],
+    "duration_s": 0.2,
+    "max_score": 0,
+    "scored_dims": 0,
+    "errored_dims": 0,
+    "skipped_dims": 5
+  }
+]

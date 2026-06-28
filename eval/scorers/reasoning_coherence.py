@@ -4,11 +4,54 @@
 1. 结论是否有数据支撑
 2. 推理路径是否可追踪（从数据 → 分析 → 结论）
 3. 是否遗漏了关键风险因子
+
+v2 (2026-06-28): 新增 fixture 技术指标引用数据，judge 可用来验证
+   agent 最终报告中引用的精确数字是否真实存在，而非仅依赖定性摘要。
 """
 import json
 from typing import Dict, Optional
 
 from . import parse_llm_json
+
+
+def _build_indicator_reference(fixture: Dict) -> str:
+    """从 fixture 中提取精确技术指标值，格式化为 judge 可引用的参考数据。
+
+    与 analyst._build_fact_card 输出格式对齐——agent 看到的就是这些数字。
+    """
+    records = fixture.get("recent_analysis", [])
+    if not records:
+        return "（fixture 中无 recent_analysis 数据）"
+
+    latest = records[0]
+
+    def v(key, label="", default="N/A"):
+        val = latest.get(key)
+        if val is None or val == "N/A":
+            return f"{label}: N/A" if label else "N/A"
+        try:
+            fval = float(val)
+            if key in ("atr", "change_pct", "bb_position"):
+                return f"{label}: {fval:.2f}" if label else f"{fval:.2f}"
+            elif key in ("volume", "vol_ma5"):
+                return f"{label}: {fval:,.0f}股（{fval/10000:.2f}万股）" if label else f"{fval:,.0f}股"
+            elif abs(fval) < 1:
+                return f"{label}: {fval:.4f}" if label else f"{fval:.4f}"
+            else:
+                return f"{label}: {fval:.2f}" if label else f"{fval:.2f}"
+        except (ValueError, TypeError):
+            return f"{label}: {val}" if label else str(val)
+
+    lines = ["【fixture 参考数据 — 以下为 agent 分析时使用的精确技术指标】", ""]
+    lines.append(f"价格: {v('price')}  涨跌幅: {v('change_pct')}%")
+    lines.append(f"RSI(14): {v('rsi')}")
+    lines.append(f"MACD DIF: {v('macd')}  MACD DEA: {v('macd_signal')}  MACD柱: {v('macd_hist')}")
+    lines.append(f"ATR(14): {v('atr')}")
+    lines.append(f"MA5: {v('ma5')}  MA10: {v('ma10')}  MA20: {v('ma20')}  MA60: {v('ma60')}")
+    lines.append(f"布林上轨: {v('boll_upper')}  中轨: {v('boll_middle')}  下轨: {v('boll_lower')}  位置: {v('bb_position')}")
+    lines.append(f"成交量: {v('volume')}  5日均量: {v('vol_ma5')}")
+    lines.append(f"开盘: {v('open')}  最高: {v('high')}  最低: {v('low')}  收盘: {v('close')}")
+    return "\n".join(lines)
 
 
 def score_reasoning_coherence(
@@ -19,7 +62,7 @@ def score_reasoning_coherence(
 ) -> Dict:
     """
     analysis_context: {"news_summary": str, "technical_view": str, "judge_report": str}
-    fixture: 预制数据
+    fixture: 预制数据（含 recent_analysis 技术指标）
     """
     if report_json is None:
         return {
@@ -37,12 +80,14 @@ def score_reasoning_coherence(
             "details": {"error": "Judge LLM 未初始化，无法评分"},
         }
 
-    # 构建完整推理链
+    # 构建完整推理链（含 fixture 参考数据）
     context_str = json.dumps({
         "news_summary": analysis_context.get("news_summary", "")[:500],
         "technical_view": analysis_context.get("technical_view", "")[:500],
         "judge_report": analysis_context.get("judge_report", "")[:500],
     }, ensure_ascii=False, indent=2)
+
+    indicator_ref = _build_indicator_reference(fixture)
 
     report_str = json.dumps(report_json, ensure_ascii=False, indent=2)
 
@@ -51,11 +96,15 @@ def score_reasoning_coherence(
 
 【股票】：{fixture.get('stock_code', '')} — {fixture.get('target_code', '')}
 
+{indicator_ref}
+
 【分析过程】（中间节点的产出）：
 {context_str}
 
 【最终报告】：
 {report_str}
+
+**数据支撑验证说明**：上方【fixture 参考数据】中的精确数值是 agent 写作最终报告时使用的源数据。最终报告中引用的精确数字如果能在 fixture 参考数据或分析过程中找到匹配，即视为「有数据支撑」。Agent 在自己的分析报告和最终报告中引用 fixture 里的精确数字是合理行为——不需要分析过程全文复述这些数字。
 
 请从以下维度打分：
 
